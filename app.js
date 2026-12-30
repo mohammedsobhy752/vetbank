@@ -128,10 +128,12 @@ function studyBtn(t){
     '<button class="tbtn copy" type="button" data-copy="' + esc(ref) + '">نسخ</button>';
 }
 function copyText(txt, done){
-  const ok = () => done();
+  let settled = false;
+  const finish = () => { if (settled) return; settled = true; if (done) done(); };
   if (navigator.clipboard && navigator.clipboard.writeText){
-    navigator.clipboard.writeText(txt).then(ok).catch(() => legacyCopy(txt, ok));
-  } else legacyCopy(txt, ok);
+    navigator.clipboard.writeText(txt).then(finish).catch(() => legacyCopy(txt, finish));
+    setTimeout(() => { if (!settled) legacyCopy(txt, finish); }, 350);
+  } else legacyCopy(txt, finish);
 }
 function legacyCopy(txt, ok){
   const ta = document.createElement("textarea");
@@ -859,7 +861,8 @@ document.addEventListener("click", e => {
   const a = document.createElement("a");
   a.href = url; a.target = "_blank"; a.rel = "noopener";
   document.body.appendChild(a); a.click(); a.remove();
-  copyText(prompt, () => toast("السؤال اتنسخ"));
+  toast("السؤال اتنسخ");
+  copyText(prompt);
 });
 
 /* ---------- explain on WhatsApp ---------- */
