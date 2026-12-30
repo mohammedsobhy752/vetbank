@@ -212,6 +212,15 @@
   select{background:var(--card2); color:var(--txt); border:1px solid var(--line);
     border-radius:10px; padding:6px 8px; font-family:inherit; font-size:13px; max-width:460px}
   @media (max-width:560px){ #partsel{flex:1 1 100%; max-width:100%; font-size:11.5px; padding-inline:8px} }
+  .tophead{display:flex; align-items:baseline; gap:6px; margin:14px 14px 7px; padding:5px 9px;
+    background:#161d25; border:1px solid #232c35; border-inline-start:3px solid var(--gold); border-radius:8px}
+  .tophead .tcheck{color:var(--mut); font-weight:900; font-size:11px}
+  .tophead .tcheck.done{color:var(--green)}
+  .tophead .tn{font-size:12.5px; font-weight:700; color:#dfe6ee}
+  .tophead .tc{font-size:11.5px; color:var(--gold); font-weight:700}
+  .tophead .td{margin-inline-start:auto; font-size:10.5px; color:var(--mut); font-variant-numeric:tabular-nums}
+  #topicsel{max-width:100%}
+  @media (max-width:560px){ #topicsel{flex:1 1 100%; max-width:100%; font-size:11.5px; padding-inline:8px} }
   .parthead{margin:18px 12px 8px; display:flex; align-items:baseline; gap:8px; flex-wrap:wrap}
   .parthead .pl{font-size:11.5px; color:var(--mut); white-space:nowrap}
   .parthead .pl::before{content:"· "}
@@ -381,6 +390,7 @@
     <button class="chip" data-filter="wrong" type="button">Wrong only</button>
     <button class="chip" data-filter="unanswered" type="button">Not answered</button>
     <select id="partsel"><option value="all">All parts</option></select>
+    <select id="topicsel"><option value="all">All topics</option></select>
     <button class="chip" id="btn-sync" type="button">Sync devices</button>
     <button class="chip" id="btn-exam" type="button">وضع الامتحان</button>
     <button class="chip reset" id="btn-reset" type="button">Reset</button>
@@ -414,6 +424,7 @@
     <h2 id="rm-title">Reset</h2>
     <div id="rm-step1">
       <p id="rm-question">What do you want to reset?</p>
+      <button class="rmbtn" id="rm-pick-topic" type="button" hidden></button>
       <button class="rmbtn" id="rm-pick-part" type="button"></button>
       <button class="rmbtn" id="rm-pick-all" type="button">All parts — the whole tab</button>
       <button class="rmbtn rmghost" id="rm-cancel1" type="button">Cancel</button>
@@ -434,6 +445,8 @@
     <p style="font-size:12.5px;color:var(--mut);margin:0 0 2px">اختار القسم وعدد الأسئلة والوقت، والتايمر بيبدأ مع أول سؤال.</p>
     <label class="exlab" for="ex-part">القسم</label>
     <select id="ex-part" style="width:100%"></select>
+    <label class="exlab" for="ex-topic">الجزء</label>
+    <select id="ex-topic" style="width:100%"></select>
     <label class="exlab" for="ex-count">عدد الأسئلة</label>
     <select id="ex-count" style="width:100%"></select>
     <label class="exlab" for="ex-min">الوقت (دقايق)</label>

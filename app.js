@@ -11,6 +11,7 @@ let subject = SUBJECTS[0].id;
 let tab = 0;
 let filter = "all";
 let partFilter = "all";
+let topicFilter = "all";
 let rendered = 0;
 let scope = [];
 
@@ -28,6 +29,9 @@ function S(){ return state[K()]; }
 function save(){ try { localStorage.setItem(K(), JSON.stringify(S())); } catch(e){} }
 const items = () => cur().items;
 const parts = () => cur().parts;
+const topics = () => cur().topics || [];
+function topicItems(tid){ return items().filter(it => it.tp === tid); }
+function topicDone(tid){ const a = topicItems(tid); return a.length > 0 && a.every(isAnswered); }
 
 function norm(s){
   return String(s||"").toLowerCase().trim().replace(/^[\-\s]+/,"").replace(/[\s]+$/,"")
@@ -87,6 +91,34 @@ function paintStats(){
 }
 function esc(s){ return String(s).replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c])); }
 
+function buildTopicOptions(){
+  const sel = $("#topicsel");
+  if (!sel) return;
+  const tps = topics();
+  if (!tps.length){ sel.style.display = "none"; topicFilter = "all"; return; }
+  sel.style.display = "";
+  const keep = topicFilter;
+  const list = partFilter === "all" ? tps : tps.filter(t => t.session === partFilter);
+  const pad = n => (n < 10 ? "0" + n : String(n));
+  sel.innerHTML = '<option value="all">All topics</option>' + list.map(t =>
+    '<option value="' + t.id + '">' + esc((partFilter === "all" ? t.session.toUpperCase() + " · " : "") + pad(t.order) + " · " + t.name) +
+    " (" + topicItems(t.id).length + ')</option>').join("");
+  sel.value = list.some(t => t.id === keep) ? keep : "all";
+  topicFilter = sel.value;
+}
+function topicHead(tid){
+  const t = topics().filter(x => x.id === tid)[0];
+  const arr = topicItems(tid); const done = arr.filter(isAnswered).length;
+  const full = arr.length > 0 && done === arr.length;
+  const pad = n => (n < 10 ? "0" + n : String(n));
+  const d = document.createElement("div");
+  d.className = "tophead"; d.dataset.tid = tid;
+  d.innerHTML = '<span class="tcheck' + (full ? " done" : "") + '">' + (full ? "✓" : "○") + '</span>' +
+    '<span class="tn">' + esc(pad(t ? t.order : 0) + " · " + (t ? t.name : "")) + '</span>' +
+    '<span class="tc">(' + arr.length + ')</span>' +
+    '<span class="td">' + done + "/" + arr.length + '</span>';
+  return d;
+}
 function buildPartOptions(){
   const sel = $("#partsel"); const keep = partFilter;
   sel.innerHTML = '<option value="all">All parts</option>' + parts().map(p => {
@@ -98,12 +130,21 @@ function buildPartOptions(){
   partFilter = sel.value;
 }
 function buildScope(){
+  const tps = topics();
+  const pOrder = {}; parts().forEach((p,i) => pOrder[p.id] = i);
+  const tOrder = {}; tps.forEach(t => tOrder[t.id] = t.order || 0);
+  const idx = {}; items().forEach((it,i) => idx[it.id] = i);
   scope = items().filter(it => {
     if (partFilter !== "all" && it.p !== partFilter) return false;
+    if (topicFilter !== "all" && it.tp !== topicFilter) return false;
     if (filter === "wrong") return isAnswered(it) && !isRight(it);
     if (filter === "unanswered") return !isAnswered(it);
     return true;
   });
+  if (tps.length) scope.sort((a,b) =>
+    ((pOrder[a.p]||0) - (pOrder[b.p]||0)) ||
+    ((tOrder[a.tp]||0) - (tOrder[b.tp]||0)) ||
+    (idx[a.id] - idx[b.id]));
 }
 function partHead(pid){
   const p = parts().filter(x => x.id === pid)[0];
@@ -147,10 +188,13 @@ function renderChunk(){
   const list = $("#list");
   const end = Math.min(rendered + PAGE, scope.length);
   let curP = rendered > 0 ? scope[rendered - 1].p : null;
+  let curT = rendered > 0 ? scope[rendered - 1].tp : null;
+  const hasTopics = topics().length > 0;
   const frag = document.createDocumentFragment();
   for (let i = rendered; i < end; i++){
     const it = scope[i];
-    if (it.p !== curP){ frag.appendChild(partHead(it.p)); curP = it.p; }
+    if (it.p !== curP){ frag.appendChild(partHead(it.p)); curP = it.p; curT = null; }
+    if (hasTopics && it.tp && it.tp !== curT){ frag.appendChild(topicHead(it.tp)); curT = it.tp; }
     frag.appendChild(card(it, items().indexOf(it) + 1));
   }
   rendered = end;
@@ -171,10 +215,11 @@ function renderChunk(){
 }
 function updateScopeNote(){
   const n = $("#scope-note");
-  if (filter === "all" && partFilter === "all"){ n.className = "scopenote"; n.textContent = ""; return; }
+  if (filter === "all" && partFilter === "all" && topicFilter === "all"){ n.className = "scopenote"; n.textContent = ""; return; }
   const pname = partFilter === "all" ? "All parts" : parts().filter(p => p.id === partFilter)[0].name;
+  const t = topicFilter === "all" ? null : topics().filter(x => x.id === topicFilter)[0];
   n.className = "scopenote on";
-  n.innerHTML = "<b>" + esc(pname) + "</b> · " + scope.length + " questions";
+  n.innerHTML = "<b>" + esc(pname) + "</b>" + (t ? " · " + esc(t.name) : "") + " · " + scope.length + " questions";
 }
 function paintCard(d){
   const it = items().filter(x => x.id === d.dataset.id)[0];
@@ -212,7 +257,18 @@ function applyMarks(){
   document.querySelectorAll("#list .q").forEach(paintCard);
   paintStats(); rebuildHeads();
 }
+function rebuildTopicHeads(){
+  document.querySelectorAll("#list .tophead").forEach(h => {
+    const tid = h.dataset.tid;
+    const arr = topicItems(tid); const done = arr.filter(isAnswered).length;
+    const full = arr.length > 0 && done === arr.length;
+    const chk = h.querySelector(".tcheck");
+    chk.textContent = full ? "✓" : "○"; chk.classList.toggle("done", full);
+    const td = h.querySelector(".td"); if (td) td.textContent = done + "/" + arr.length;
+  });
+}
 function rebuildHeads(){
+  rebuildTopicHeads();
   document.querySelectorAll("#list .parthead").forEach(h => {
     const pid = h.dataset.pid; const p = parts().filter(x => x.id === pid)[0];
     if (!p) return;
@@ -308,7 +364,7 @@ function selfMark(it, val){
   paintStats(); rebuildHeads(); buildPartOptions();
   afterAnswer(it);
 }
-function rerender(){ pendingDrop.clear(); $("#list").innerHTML = ""; rendered = 0; buildScope(); buildPartOptions(); renderChunk(); }
+function rerender(){ pendingDrop.clear(); $("#list").innerHTML = ""; rendered = 0; buildPartOptions(); buildTopicOptions(); buildScope(); renderChunk(); }
 function toast(m){ const t = $("#toast"); t.textContent = m; t.classList.add("show"); clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove("show"), 1600); }
 
 function renderSubjectChips(){
@@ -317,14 +373,14 @@ function renderSubjectChips(){
   tabsEl.innerHTML = tabs().map((t,i) => '<button class="tab' + (i === tab ? " on" : "") + '" data-tab="' + i + '" type="button">' + esc(t.label) +
     (t.sub ? '<span class="tabsub">' + esc(t.sub) + '</span>' : '') + '</button>').join("");
   tabsEl.querySelectorAll(".tab").forEach(b => b.addEventListener("click", () => {
-    tab = Number(b.dataset.tab); partFilter = "all"; filter = "all";
+    tab = Number(b.dataset.tab); partFilter = "all"; topicFilter = "all"; filter = "all";
     document.querySelectorAll(".chip[data-filter]").forEach(c => c.classList.toggle("on", c.dataset.filter === "all"));
     document.querySelectorAll(".subj").forEach(x => x.classList.toggle("on", x.dataset.subject === subject));
     renderSubjectChips(); rerender();
   }));
 }
 function setSubject(s){
-  subject = s; tab = 0; partFilter = "all"; filter = "all";
+  subject = s; tab = 0; partFilter = "all"; topicFilter = "all"; filter = "all";
   document.querySelectorAll(".chip[data-filter]").forEach(c => c.classList.toggle("on", c.dataset.filter === "all"));
   renderSubjectChips(); rerender();
 }
@@ -378,28 +434,39 @@ document.querySelectorAll(".chip[data-filter]").forEach(c => c.addEventListener(
   document.querySelectorAll(".chip[data-filter]").forEach(x => x.classList.toggle("on", x === c));
   rerender();
 }));
-$("#partsel").addEventListener("change", e => { partFilter = e.target.value; rerender(); });
+$("#partsel").addEventListener("change", e => { partFilter = e.target.value; topicFilter = "all"; rerender(); });
+$("#topicsel").addEventListener("change", e => { topicFilter = e.target.value; rerender(); });
 
 /* ---------- reset ---------- */
 let resetTarget = "all";
 $("#btn-reset").addEventListener("click", () => {
   $("#resetmodal").hidden = false; $("#rm-step1").hidden = false; $("#rm-step2").hidden = true;
   const p = partFilter === "all" ? null : parts().filter(x => x.id === partFilter)[0];
+  const t = topicFilter === "all" ? null : topics().filter(x => x.id === topicFilter)[0];
+  const pickT = $("#rm-pick-topic");
+  if (t){ pickT.hidden = false; pickT.textContent = "Only this topic — " + t.name; } else pickT.hidden = true;
   const pick = $("#rm-pick-part");
   if (p){ pick.hidden = false; pick.textContent = "Only this part — " + p.name; } else pick.hidden = true;
   $("#rm-pick-all").textContent = "All parts — the whole tab (" + items().length + " questions)";
 });
+$("#rm-pick-topic").addEventListener("click", () => { resetTarget = "topic"; askConfirm(); });
 $("#rm-pick-part").addEventListener("click", () => { resetTarget = partFilter; askConfirm(); });
 $("#rm-pick-all").addEventListener("click", () => { resetTarget = "all"; askConfirm(); });
 function askConfirm(){
   $("#rm-step1").hidden = true; $("#rm-step2").hidden = false;
+  if (resetTarget === "topic"){
+    const t = topics().filter(x => x.id === topicFilter)[0];
+    $("#rm-confirmtext").textContent = "Reset " + topicItems(topicFilter).length + " questions in " + (t ? t.name : "this topic") + "?";
+    return;
+  }
   const p = resetTarget === "all" ? null : parts().filter(x => x.id === resetTarget)[0];
   const n = resetTarget === "all" ? items().length : partItems(resetTarget).length;
   $("#rm-confirmtext").textContent = "Reset " + n + " questions" + (p ? " in " + p.name : " — the whole tab") + "?";
 }
 $("#rm-yes").addEventListener("click", () => {
   $("#resetmodal").hidden = true;
-  const s = S(); const target = resetTarget === "all" ? items() : partItems(resetTarget);
+  const s = S();
+  const target = resetTarget === "all" ? items() : resetTarget === "topic" ? topicItems(topicFilter) : partItems(resetTarget);
   target.forEach(it => { delete s[it.id]; });
   save(); rerender(); toast(resetTarget === "all" ? "All answers reset" : "This part reset");
 });
@@ -501,21 +568,35 @@ $("#btn-exam").addEventListener("click", () => {
   const counts = [10,20,30,50,75,100].filter(n => n < tot).concat([tot]);
   $("#ex-count").innerHTML = counts.map(n => '<option value="' + n + '">' + (n === tot ? "الكل (" + n + ")" : n + " سؤال") + '</option>').join("");
   $("#ex-count").value = String(Math.min(20, tot));
+  buildExamTopics($("#ex-part").value);
   $("#examsetup").hidden = false;
 });
+function buildExamTopics(pid){
+  const sel = $("#ex-topic");
+  const tps = topics();
+  if (!tps.length){ sel.style.display = "none"; return; }
+  sel.style.display = "";
+  const list = pid === "all" ? tps : tps.filter(t => t.session === pid);
+  const pad = n => (n < 10 ? "0" + n : String(n));
+  sel.innerHTML = '<option value="all">كل الأجزاء</option>' + list.map(t =>
+    '<option value="' + t.id + '">' + esc((pid === "all" ? t.session.toUpperCase() + " · " : "") + pad(t.order) + " · " + t.name) +
+    " (" + topicItems(t.id).length + ')</option>').join("");
+}
+$("#ex-part").addEventListener("change", e => buildExamTopics(e.target.value));
 $("#ex-cancel").addEventListener("click", () => { $("#examsetup").hidden = true; });
 $("#ex-start").addEventListener("click", () => {
-  startExam($("#ex-part").value, Number($("#ex-count").value), Number($("#ex-min").value));
+  startExam($("#ex-part").value, $("#ex-topic").value, Number($("#ex-count").value), Number($("#ex-min").value));
 });
 
-function startExam(pid, want, mins){
-  const pool = (pid === "all" ? items() : partItems(pid)).slice();
+function startExam(pid, tid, want, mins){
+  let pool = (pid === "all" ? items() : partItems(pid)).slice();
+  if (tid && tid !== "all") pool = pool.filter(it => it.tp === tid);
   shuffleArr(pool);
   const qs = pool.slice(0, Math.min(want, pool.length));
   if (!qs.length) return;
   if (exam && exam.timer) clearInterval(exam.timer);
-  exam = {qs:qs, i:0, ans:{}, left:mins*60, mins:mins, pid:pid, want:want, timer:null, over:false};
-  lastCfg = {pid:pid, want:want, mins:mins};
+  exam = {qs:qs, i:0, ans:{}, left:mins*60, mins:mins, pid:pid, tid:tid, want:want, timer:null, over:false};
+  lastCfg = {pid:pid, tid:tid, want:want, mins:mins};
   $("#examsetup").hidden = true;
   const el = document.getElementById("exammode");
   el.hidden = false; el.scrollTop = 0;
@@ -621,12 +702,12 @@ function finishExam(){
   t.textContent = fmtT(used); t.classList.remove("low");
   document.getElementById("ex-progress").style.width = "100%";
   const el = document.getElementById("exammode"); el.scrollTop = 0;
-  document.getElementById("ex-retake").addEventListener("click", () => { const c = lastCfg; closeExam(); startExam(c.pid, c.want, c.mins); });
+  document.getElementById("ex-retake").addEventListener("click", () => { const c = lastCfg; closeExam(); startExam(c.pid, c.tid, c.want, c.mins); });
   document.getElementById("ex-done").addEventListener("click", closeExam);
 }
 
 /* boot */
 migrateResetIds();
 renderSubjectChips();
-buildScope(); buildPartOptions(); renderChunk();
+buildPartOptions(); buildTopicOptions(); buildScope(); renderChunk();
 })();
