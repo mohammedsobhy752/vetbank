@@ -221,7 +221,7 @@ function card(it, num){
   if (it.exams) body += '<div class="examrow">' + esc(it.exams) + '</div>';
   if (it.sec && subject === "chem") body += '<div class="examrow">Section ' + esc(it.sec) + '</div>';
   if (it.src && subject === "anat") body += '<div class="examrow">' + esc(it.src) + '</div>';
-  if (it.bp && subject === "anat") body += '<div class="bookrow"><button class="bookbtn" type="button" data-book="' + it.bp + '">افتح الكتاب · ص ' + it.bp + '</button></div>';
+
   if (it.t === "M") body += '<div class="optwrap"><div class="opts">' +
       it.opts.map((o,i) => '<button class="opt" type="button" data-i="' + i + '">' + esc(o) + '</button>').join("") + '</div></div>';
   if (it.t === "F") body += '<div class="optwrap"><input class="blankin" type="text" placeholder="type the answer" autocomplete="off" autocapitalize="off" spellcheck="false"></div>';
@@ -232,6 +232,10 @@ function card(it, num){
     (it.eAr ? '<div class="full ar" dir="rtl" lang="ar">' + esc(it.eAr) + '</div>' : '') +
     (it.t === "E" ? '<div class="marks"><button class="mk right" type="button" data-self="1">Got it right</button>' +
       '<button class="mk wrong" type="button" data-self="0">Missed it</button></div>' : '') +
+    '<div class="qacts">' +
+      (it.bp && subject === "anat" ? '<button class="qact book" type="button" data-book="' + it.bp + '">افتح الكتاب · ص ' + it.bp + '</button>' : '') +
+      '<button class="qact gem" type="button" data-gem="' + esc(it.id) + '">اشرح بـGemini</button>' +
+    '</div>' +
     '</div>';
   d.innerHTML = body;
   return d;
@@ -732,6 +736,26 @@ document.addEventListener("click", e => {
   window.scrollTo(0, 0);
 });
 
+/* ---------- ask Gemini ---------- */
+function geminiPrompt(it){
+  let s = 'اشرح لي السؤال ده بالتفصيل: ' + it.q;
+  if (it.opts && it.opts.length) s += ' — الاختيارات: ' + it.opts.join(' / ');
+  const ans = (it.t === "F" || it.t === "E") ? it.a : (it.opts ? it.opts[it.c] : "");
+  if (ans) s += ' — والإجابة الصح: ' + ans;
+  s += '. أنا مش فاهمه.';
+  return s;
+}
+document.addEventListener("click", e => {
+  const b = e.target.closest("[data-gem]");
+  if (!b) return;
+  const it = itemById(b.dataset.gem);
+  if (!it) return;
+  const prompt = geminiPrompt(it);
+  const url = "https://gemini.google.com/app?q=" + encodeURIComponent(prompt);
+  window.open(url, "_blank");
+  copyText(prompt, () => toast("البرومبت اتنسخ، الصقه لو Gemini مملاهوش"));
+});
+
 /* ---------- embedded book viewer ---------- */
 const BK = {doc: null, url: null, page: 1, zoom: 1, busy: false, total: 0};
 if (window.pdfjsLib) pdfjsLib.GlobalWorkerOptions.workerSrc = "pdf.worker.min.js";
@@ -780,6 +804,7 @@ function bkGo(n){
   document.getElementById("bk-page").value = p;
   bkRender();
 }
+document.getElementById("bk-close").addEventListener("click", () => setStab("train"));
 document.getElementById("bk-prev").addEventListener("click", () => bkGo(BK.page - 1));
 document.getElementById("bk-next").addEventListener("click", () => bkGo(BK.page + 1));
 document.getElementById("bk-page").addEventListener("change", e => bkGo(parseInt(e.target.value, 10) || 1));
