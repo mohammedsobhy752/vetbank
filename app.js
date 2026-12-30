@@ -31,6 +31,12 @@ const items = () => cur().items;
 const parts = () => cur().parts;
 const topics = () => cur().topics || [];
 function topicItems(tid){ return items().filter(it => it.tp === tid); }
+function topicStats(tid){
+  const a = topicItems(tid);
+  let ans = 0, right = 0;
+  a.forEach(it => { if (isAnswered(it)){ ans++; if (isRight(it)) right++; } });
+  return {n: a.length, ans: ans, right: right, pct: ans ? Math.round(right / ans * 100) : null};
+}
 function topicDone(tid){ const a = topicItems(tid); return a.length > 0 && a.every(isAnswered); }
 
 function norm(s){
@@ -95,6 +101,8 @@ function buildTopicOptions(){
   const sel = $("#topicsel");
   if (!sel) return;
   const tps = topics();
+  const weakBtn = $("#btn-weak");
+  if (weakBtn) weakBtn.style.display = tps.length ? "" : "none";
   if (!tps.length){ sel.style.display = "none"; topicFilter = "all"; return; }
   sel.style.display = "";
   const keep = topicFilter;
@@ -108,15 +116,19 @@ function buildTopicOptions(){
 }
 function topicHead(tid){
   const t = topics().filter(x => x.id === tid)[0];
-  const arr = topicItems(tid); const done = arr.filter(isAnswered).length;
-  const full = arr.length > 0 && done === arr.length;
+  const st = topicStats(tid);
+  const full = st.n > 0 && st.ans === st.n;
   const pad = n => (n < 10 ? "0" + n : String(n));
   const d = document.createElement("div");
   d.className = "tophead"; d.dataset.tid = tid;
   d.innerHTML = '<span class="tcheck' + (full ? " done" : "") + '">' + (full ? "✓" : "○") + '</span>' +
     '<span class="tn">' + esc(pad(t ? t.order : 0) + " · " + (t ? t.name : "")) + '</span>' +
-    '<span class="tc">(' + arr.length + ')</span>' +
-    '<span class="td">' + done + "/" + arr.length + '</span>';
+    '<span class="tc">' + st.n + ' سؤال · ' + (st.pct === null ? "—" : st.pct + "%") + '</span>' +
+    '<span class="td">' + st.ans + "/" + st.n + '</span>' +
+    '<span class="tacts">' +
+      '<button class="tbtn" type="button" data-drill="' + tid + '">دريل ١٠</button>' +
+      '<button class="tbtn ghost" type="button" data-study="' + tid + '" disabled title="هيتفعّل لما يوصل الـmapping">ذاكر الجزء</button>' +
+    '</span>';
   return d;
 }
 function buildPartOptions(){
@@ -260,11 +272,13 @@ function applyMarks(){
 function rebuildTopicHeads(){
   document.querySelectorAll("#list .tophead").forEach(h => {
     const tid = h.dataset.tid;
-    const arr = topicItems(tid); const done = arr.filter(isAnswered).length;
-    const full = arr.length > 0 && done === arr.length;
+    const st = topicStats(tid);
+    const full = st.n > 0 && st.ans === st.n;
     const chk = h.querySelector(".tcheck");
     chk.textContent = full ? "✓" : "○"; chk.classList.toggle("done", full);
-    const td = h.querySelector(".td"); if (td) td.textContent = done + "/" + arr.length;
+    const tc = h.querySelector(".tc");
+    if (tc) tc.textContent = st.n + " سؤال · " + (st.pct === null ? "—" : st.pct + "%");
+    const td = h.querySelector(".td"); if (td) td.textContent = st.ans + "/" + st.n;
   });
 }
 function rebuildHeads(){
@@ -584,19 +598,60 @@ function buildExamTopics(pid){
 }
 $("#ex-part").addEventListener("change", e => buildExamTopics(e.target.value));
 $("#ex-cancel").addEventListener("click", () => { $("#examsetup").hidden = true; });
+$("#btn-weak").addEventListener("click", () => {
+  const ranked = topics().map(t => ({t:t, s:topicStats(t.id)})).filter(r => r.s.ans > 0)
+    .sort((a,b) => (a.s.pct - b.s.pct) || (b.s.ans - a.s.ans)).slice(0,5);
+  if (!ranked.length){ toast("لسه محلتش أسئلة عشان نعرف الأضعف"); return; }
+  let pool = [];
+  ranked.forEach(r => { pool = pool.concat(topicItems(r.t.id)); });
+  shuffleArr(pool);
+  pool = pool.slice(0, Math.min(40, pool.length));
+  startExamPool(pool, Math.max(5, pool.length), "أضعف " + ranked.length + " أجزاء");
+});
+document.addEventListener("click", e => {
+  const d = e.target.closest("[data-drill]");
+  if (!d) return;
+  const tid = d.dataset.drill;
+  const pool = topicItems(tid).slice();
+  if (!pool.length) return;
+  shuffleArr(pool);
+  const qs = pool.slice(0, Math.min(10, pool.length));
+  const t = topics().filter(x => x.id === tid)[0];
+  startExamPool(qs, Math.max(5, qs.length), t ? t.name : "دريل");
+});
 $("#ex-start").addEventListener("click", () => {
   startExam($("#ex-part").value, $("#ex-topic").value, Number($("#ex-count").value), Number($("#ex-min").value));
 });
 
+function itemById(id){
+  for (let i = 0; i < SUBJECTS.length; i++){
+    const tb = DATA[SUBJECTS[i].id].tabs;
+    for (let j = 0; j < tb.length; j++){
+      const f = tb[j].items.filter(x => x.id === id)[0];
+      if (f) return f;
+    }
+  }
+  return null;
+}
 function startExam(pid, tid, want, mins){
   let pool = (pid === "all" ? items() : partItems(pid)).slice();
   if (tid && tid !== "all") pool = pool.filter(it => it.tp === tid);
+  if (!pool.length) return;
   shuffleArr(pool);
-  const qs = pool.slice(0, Math.min(want, pool.length));
+  const t = tid && tid !== "all" ? topics().filter(x => x.id === tid)[0] : null;
+  const p = pid !== "all" ? parts().filter(x => x.id === pid)[0] : null;
+  const label = t ? t.name : (p ? p.name : "كل الأقسام");
+  startExamPool(pool.slice(0, Math.min(want, pool.length)), mins, label);
+}
+function startExamPool(pool, mins, label){
+  const qs = pool.slice();
   if (!qs.length) return;
+  shuffleArr(qs);
   if (exam && exam.timer) clearInterval(exam.timer);
-  exam = {qs:qs, i:0, ans:{}, left:mins*60, mins:mins, pid:pid, tid:tid, want:want, timer:null, over:false};
-  lastCfg = {pid:pid, tid:tid, want:want, mins:mins};
+  exam = {qs:qs, i:0, ans:{}, left:mins*60, mins:mins, timer:null, over:false, label:label || "امتحان"};
+  lastCfg = {ids:qs.map(x => x.id), mins:mins, label:label || "امتحان"};
+  const lbl = document.getElementById("ex-lbl");
+  if (lbl) lbl.textContent = exam.label;
   $("#examsetup").hidden = true;
   const el = document.getElementById("exammode");
   el.hidden = false; el.scrollTop = 0;
@@ -702,7 +757,11 @@ function finishExam(){
   t.textContent = fmtT(used); t.classList.remove("low");
   document.getElementById("ex-progress").style.width = "100%";
   const el = document.getElementById("exammode"); el.scrollTop = 0;
-  document.getElementById("ex-retake").addEventListener("click", () => { const c = lastCfg; closeExam(); startExam(c.pid, c.tid, c.want, c.mins); });
+  document.getElementById("ex-retake").addEventListener("click", () => {
+  const c = lastCfg; if (!c) { closeExam(); return; }
+  const pool = c.ids.map(itemById).filter(Boolean);
+  closeExam(); startExamPool(pool, c.mins, c.label);
+});
   document.getElementById("ex-done").addEventListener("click", closeExam);
 }
 

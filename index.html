@@ -218,7 +218,13 @@
   .tophead .tcheck.done{color:var(--green)}
   .tophead .tn{font-size:12.5px; font-weight:700; color:#dfe6ee}
   .tophead .tc{font-size:11.5px; color:var(--gold); font-weight:700}
-  .tophead .td{margin-inline-start:auto; font-size:10.5px; color:var(--mut); font-variant-numeric:tabular-nums}
+  .tophead .td{font-size:10.5px; color:var(--mut); font-variant-numeric:tabular-nums}
+  .tophead .tacts{margin-inline-start:auto; display:flex; gap:5px; flex-wrap:wrap}
+  .tophead .tbtn{border:1px solid var(--line); background:#1b232c; color:var(--gold); border-radius:7px;
+    padding:3px 8px; font-family:inherit; font-size:10.5px; font-weight:700; cursor:pointer; white-space:nowrap}
+  .tophead .tbtn:hover{border-color:var(--gold)}
+  .tophead .tbtn.ghost{color:#5f6b78; cursor:not-allowed; opacity:.7}
+  @media (max-width:560px){ .tophead{flex-wrap:wrap} .tophead .tacts{margin-inline-start:0; width:100%} }
   #topicsel{max-width:100%}
   @media (max-width:560px){ #topicsel{flex:1 1 100%; max-width:100%; font-size:11.5px; padding-inline:8px} }
   .parthead{margin:18px 12px 8px; display:flex; align-items:baseline; gap:8px; flex-wrap:wrap}
@@ -321,7 +327,7 @@
   #exammode[hidden]{display:none}
   .exbar{position:sticky; top:0; z-index:2; display:flex; align-items:center; gap:10px; padding:12px;
     background:rgba(15,18,22,.98); border-bottom:1px solid var(--line)}
-  .exlbl{font-weight:800; color:var(--gold); font-size:13px}
+  .exlbl{font-weight:800; color:var(--gold); font-size:13px; max-width:46vw; overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
   .excnt{font-size:12px; color:var(--mut); font-variant-numeric:tabular-nums}
   .extime{margin-inline-start:auto; font-variant-numeric:tabular-nums; font-weight:800; font-size:17px;
     color:var(--txt); background:var(--card2); border:1px solid var(--line); border-radius:9px; padding:3px 10px}
@@ -393,6 +399,7 @@
     <select id="topicsel"><option value="all">All topics</option></select>
     <button class="chip" id="btn-sync" type="button">Sync devices</button>
     <button class="chip" id="btn-exam" type="button">وضع الامتحان</button>
+    <button class="chip" id="btn-weak" type="button" style="display:none">أضعف ٥ أجزاء</button>
     <button class="chip reset" id="btn-reset" type="button">Reset</button>
   </div>
   <div class="scopenote" id="scope-note"></div>
@@ -462,7 +469,7 @@
 </div>
 <div id="exammode" hidden>
   <div class="exbar">
-    <span class="exlbl">امتحان</span>
+    <span class="exlbl" id="ex-lbl">امتحان</span>
     <span class="excnt" id="ex-count-lbl">1 / 10</span>
     <span class="extime" id="ex-time">20:00</span>
     <button class="exclose" id="ex-quit" type="button">خروج</button>
