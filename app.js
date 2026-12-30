@@ -921,15 +921,41 @@ $("#btn-weak").addEventListener("click", () => {
   pool = pool.slice(0, Math.min(40, pool.length));
   startExamPool(pool, Math.max(5, pool.length), ranked.length === 1 ? "أضعف جزء" : "أضعف " + ranked.length + " أجزاء");
 });
+/* ---------- drill setup ---------- */
+let drillTopic = null;
+let drillOrd = localStorage.getItem("vb_drill_order") || "seq";
+function setDrillOrd(v){
+  drillOrd = v;
+  document.querySelectorAll("#dr-order .seg").forEach(b => b.classList.toggle("on", b.dataset.ord === v));
+}
 document.addEventListener("click", e => {
   const d = e.target.closest("[data-drill]");
   if (!d) return;
   const tid = d.dataset.drill;
-  const pool = topicItems(tid).slice();
-  if (!pool.length) return;
-  shuffleArr(pool);
-  const qs = pool.slice(0, Math.min(10, pool.length));
+  const n = topicItems(tid).length;
+  if (!n){ toast("مفيش أسئلة في الجزء ده"); return; }
+  drillTopic = tid;
   const t = topics().filter(x => x.id === tid)[0];
+  $("#dr-title").textContent = "دريل " + Math.min(10, n) + " أسئلة";
+  $("#dr-sub").textContent = t ? t.name + " · " + n + " سؤال في المجموعة" : "";
+  setDrillOrd(drillOrd);
+  $("#drillsetup").hidden = false;
+});
+document.addEventListener("click", e => {
+  const b = e.target.closest("#dr-order .seg");
+  if (!b) return;
+  setDrillOrd(b.dataset.ord);
+  localStorage.setItem("vb_drill_order", drillOrd);
+});
+$("#dr-cancel").addEventListener("click", () => { $("#drillsetup").hidden = true; });
+$("#dr-start").addEventListener("click", () => {
+  if (!drillTopic) return;
+  const pool = topicItems(drillTopic).slice();
+  if (!pool.length) return;
+  if (drillOrd === "rand") shuffleArr(pool);
+  const qs = pool.slice(0, Math.min(10, pool.length));
+  const t = topics().filter(x => x.id === drillTopic)[0];
+  $("#drillsetup").hidden = true;
   startExamPool(qs, Math.max(5, qs.length), t ? t.name : "دريل");
 });
 $("#ex-start").addEventListener("click", () => {
