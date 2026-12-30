@@ -857,7 +857,7 @@ document.addEventListener("click", e => {
   const prompt = geminiPrompt(it);
   const url = "https://gemini.google.com/app?q=" + encodeURIComponent(prompt);
   window.open(url, "_blank");
-  copyText(prompt, () => toast("البرومبت اتنسخ، الصقه لو Gemini مملاهوش"));
+  copyText(prompt, () => toast("السؤال اتنسخ"));
 });
 
 /* ---------- explain on WhatsApp ---------- */
