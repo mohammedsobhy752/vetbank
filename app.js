@@ -501,11 +501,17 @@ function goHome(){
   renderHome();
   window.scrollTo(0, 0);
 }
+let bkResizeTimer = null;
+window.addEventListener("resize", () => {
+  if (document.getElementById("bookview").hidden) return;
+  clearTimeout(bkResizeTimer);
+  bkResizeTimer = setTimeout(() => bkRender(), 200);
+});
 function loadBookTab(){
   const pdf = subject === "anat" ? "anatomy-book.pdf" : null;
   const m = SUBJECT_META[subject] || {};
   document.getElementById("bookview-title").textContent = "كتاب " + (m.name || "المادة");
-  if (pdf){ bkLoad(pdf, BK.page || 1); }
+  if (pdf){ bkLoad(pdf, BK.page || 1); setTimeout(() => bkRender(), 80); }
   else { bkLoad(null); }
 }
 function setStab(st){
@@ -781,7 +787,7 @@ async function bkRender(){
     const page = await BK.doc.getPage(BK.page);
     const wrap = document.getElementById("bk-scroll");
     const base = page.getViewport({scale: 1});
-    const avail = Math.max(280, (wrap.clientWidth || 360) - 4);
+    const avail = Math.max(280, (wrap.clientWidth || 360) - 10);
     const scale = (avail / base.width) * BK.zoom;
     const vp = page.getViewport({scale: scale});
     const canvas = document.getElementById("bk-canvas");
