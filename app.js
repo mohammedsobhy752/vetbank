@@ -1381,15 +1381,27 @@ document.getElementById("aud-bar").addEventListener("click", e => {
   try{ el.currentTime = audStart + ratio * total; }catch(err){}
   audPaint();
 });
+let audSes = null;
+function audSessions(){
+  const seen = [];
+  topics().forEach(t => { if (AUDIO[t.session] && seen.indexOf(t.session) < 0) seen.push(t.session); });
+  return seen.sort((a, b) => Number(String(a).replace(/\D/g, "")) - Number(String(b).replace(/\D/g, "")));
+}
 function renderAudRow(){
   const box = document.getElementById("audrow");
   if (!box) return;
   const pad2 = n => (n < 10 ? "0" + n : String(n));
-  const tps = topics().filter(t => AUDIO[t.session]).sort((a, b) => (a.order || 0) - (b.order || 0));
-  if (!tps.length){ box.hidden = true; box.innerHTML = ""; return; }
+  const ses = audSessions();
+  if (!ses.length){ box.hidden = true; box.innerHTML = ""; return; }
+  if (!audSes || ses.indexOf(audSes) < 0) audSes = ses[0];
   box.hidden = false;
-  box.innerHTML = '<span class="audrowlbl">اسمع الشرح</span>' + tps.map(t =>
-    '<button class="audchip" type="button" data-aud="' + t.id + '">مجموعة ' + pad2(t.order) + ' · ▶</button>').join("");
+  const tps = topics().filter(t => t.session === audSes).sort((a, b) => (a.order || 0) - (b.order || 0));
+  box.innerHTML = '<span class="audrowlbl">اسمع الشرح</span>' +
+    '<select class="audsel" id="aud-ses">' + ses.map(x =>
+      '<option value="' + x + '"' + (x === audSes ? " selected" : "") + '>S' + String(x).replace(/^s/i, "") + '</option>').join("") + '</select>' +
+    tps.map(t => '<button class="audchip" type="button" data-aud="' + t.id + '">مجموعة ' + pad2(t.order) + ' · ▶</button>').join("");
+  const sel = document.getElementById("aud-ses");
+  if (sel) sel.addEventListener("change", e => { audSes = e.target.value; renderAudRow(); });
 }
 
 /* ---------- drill setup ---------- */
