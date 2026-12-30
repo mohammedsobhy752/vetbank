@@ -122,7 +122,8 @@ function studyBtn(t){
   if (!t || t.start === undefined || t.start === null) return '';
   const ses = String(t.session || '').replace(/^s/i, '');
   const ref = 'S' + ses + ' · ' + mmss(t.start);
-  return '<span class="tbtn study" data-copy="' + esc(ref) + '" title="' + esc(ref) + '">▶ ذاكر من ' + mmss(t.start) + ' في فيديو الجلسة ' + ses + '</span>' +
+  return '<span class="tbtn study" dir="rtl" data-copy="' + esc(ref) + '" title="' + esc(ref) + '">' +
+      '<bdi>▶</bdi> ذاكر من <bdi>' + mmss(t.start) + '</bdi> · فيديو <bdi>S' + ses + '</bdi></span>' +
     '<button class="tbtn copy" type="button" data-copy="' + esc(ref) + '">نسخ</button>';
 }
 function copyText(txt, done){
@@ -151,11 +152,16 @@ function topicHead(tid){
   const pad = n => (n < 10 ? "0" + n : String(n));
   const d = document.createElement("div");
   d.className = "tophead"; d.dataset.tid = tid;
-  d.innerHTML = '<div class="trow">' +
+  const word = st.n <= 10 ? "أسئلة" : "سؤال";
+  d.innerHTML = '<div class="trow" dir="rtl">' +
       '<span class="tcheck' + (full ? " done" : "") + '">' + (full ? "✓" : "○") + '</span>' +
-      '<span class="tn">' + esc(pad(t ? t.order : 0) + " · " + (t ? t.name : "")) + '</span>' +
-      '<span class="tc">' + st.n + ' سؤال · ' + (st.pct === null ? "—" : st.pct + "%") + '</span>' +
-      '<span class="td">' + st.ans + "/" + st.n + '</span>' +
+      '<bdi class="tnum">' + esc(pad(t ? t.order : 0)) + '</bdi>' +
+      '<bdi class="tsep">·</bdi>' +
+      '<bdi class="tn" dir="ltr">' + esc(t ? t.name : "") + '</bdi>' +
+      '<bdi class="tc">' + st.n + ' ' + word + '</bdi>' +
+      '<bdi class="tsep">·</bdi>' +
+      '<bdi class="tp">' + (st.pct === null ? "—" : st.pct + "%") + '</bdi>' +
+      '<bdi class="td">' + st.ans + "/" + st.n + '</bdi>' +
     '</div>' +
     '<div class="tacts">' +
       '<button class="tbtn" type="button" data-drill="' + tid + '">دريل 10 أسئلة</button>' +
@@ -309,7 +315,9 @@ function rebuildTopicHeads(){
     const chk = h.querySelector(".tcheck");
     chk.textContent = full ? "✓" : "○"; chk.classList.toggle("done", full);
     const tc = h.querySelector(".tc");
-    if (tc) tc.textContent = st.n + " سؤال · " + (st.pct === null ? "—" : st.pct + "%");
+    if (tc) tc.textContent = st.n + " " + (st.n <= 10 ? "أسئلة" : "سؤال");
+    const tp = h.querySelector(".tp");
+    if (tp) tp.textContent = st.pct === null ? "—" : st.pct + "%";
     const td = h.querySelector(".td"); if (td) td.textContent = st.ans + "/" + st.n;
   });
 }
