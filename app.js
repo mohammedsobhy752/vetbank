@@ -1180,8 +1180,12 @@ function speakEn(text){
   try{
     const u = new SpeechSynthesisUtterance(text);
     u.lang = "en-US";
-    u.rate = 0.8;
-    if (en.length) u.voice = en[0];
+    u.rate = 0.6;
+    u.pitch = 1;
+    const pick = en.filter(v => /^en[-_]US/i.test(v.lang)).concat(en.filter(v => /^en[-_]GB/i.test(v.lang))).concat(en);
+    const clear = pick.filter(v => /google|natural|enhanced|premium|samantha|daniel|aria/i.test(v.name || ""));
+    u.voice = (clear[0] || pick[0] || null);
+    if (u.voice && u.voice.lang) u.lang = u.voice.lang;
     speechSynthesis.cancel();
     speechSynthesis.speak(u);
   }catch(e){ toast("الصوت الإنجليزي مش متاح على الجهاز"); }
