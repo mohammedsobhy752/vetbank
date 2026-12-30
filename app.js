@@ -35,7 +35,7 @@ function topicStats(tid){
   const a = topicItems(tid);
   let ans = 0, right = 0;
   a.forEach(it => { if (isAnswered(it)){ ans++; if (isRight(it)) right++; } });
-  return {n: a.length, ans: ans, right: right, pct: ans ? Math.round(right / ans * 100) : null};
+  return {n: a.length, ans: ans, right: right, wrong: ans - right, pct: ans ? Math.round(right / ans * 100) : null};
 }
 function topicDone(tid){ const a = topicItems(tid); return a.length > 0 && a.every(isAnswered); }
 
