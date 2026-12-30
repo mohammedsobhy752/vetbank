@@ -114,6 +114,36 @@ function buildTopicOptions(){
   sel.value = list.some(t => t.id === keep) ? keep : "all";
   topicFilter = sel.value;
 }
+function mmss(sec){
+  const s = Math.round(sec); const m = Math.floor(s / 60), x = s % 60;
+  return m + ":" + (x < 10 ? "0" : "") + x;
+}
+function studyBtn(t){
+  if (!t || t.start === undefined || t.start === null) return '';
+  const ses = String(t.session || '').replace(/^s/i, '');
+  const ref = 'S' + ses + ' · ' + mmss(t.start);
+  return '<span class="tbtn study" data-copy="' + esc(ref) + '" title="' + esc(ref) + '">▶ ذاكر من ' + mmss(t.start) + ' في فيديو الجلسة ' + ses + '</span>' +
+    '<button class="tbtn copy" type="button" data-copy="' + esc(ref) + '">نسخ</button>';
+}
+function copyText(txt, done){
+  const ok = () => done();
+  if (navigator.clipboard && navigator.clipboard.writeText){
+    navigator.clipboard.writeText(txt).then(ok).catch(() => legacyCopy(txt, ok));
+  } else legacyCopy(txt, ok);
+}
+function legacyCopy(txt, ok){
+  const ta = document.createElement("textarea");
+  ta.value = txt; ta.style.position = "fixed"; ta.style.opacity = "0";
+  document.body.appendChild(ta); ta.select();
+  try { document.execCommand("copy"); ok(); } catch(e){ toast("مقدرتش أنسخ: " + txt); }
+  ta.remove();
+}
+document.addEventListener("click", e => {
+  const c = e.target.closest("[data-copy]");
+  if (!c) return;
+  const txt = c.dataset.copy;
+  copyText(txt, () => toast("اتنسخ: " + txt));
+});
 function topicHead(tid){
   const t = topics().filter(x => x.id === tid)[0];
   const st = topicStats(tid);
@@ -127,7 +157,7 @@ function topicHead(tid){
     '<span class="td">' + st.ans + "/" + st.n + '</span>' +
     '<span class="tacts">' +
       '<button class="tbtn" type="button" data-drill="' + tid + '">دريل ١٠</button>' +
-      '<button class="tbtn ghost" type="button" data-study="' + tid + '" disabled title="هيتفعّل لما يوصل الـmapping">ذاكر الجزء</button>' +
+      (studyBtn(t) || '<button class="tbtn ghost" type="button" disabled>ذاكر الجزء</button>') +
     '</span>';
   return d;
 }
