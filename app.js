@@ -228,7 +228,8 @@ function toast(m){ const t = $("#toast"); t.textContent = m; t.classList.add("sh
 function renderSubjectChips(){
   document.querySelectorAll(".subj").forEach(b => b.classList.toggle("on", b.dataset.subject === subject));
   const tabsEl = $("#tabs");
-  tabsEl.innerHTML = tabs().map((t,i) => '<button class="tab' + (i === tab ? " on" : "") + '" data-tab="' + i + '" type="button">' + esc(t.label) + '</button>').join("");
+  tabsEl.innerHTML = tabs().map((t,i) => '<button class="tab' + (i === tab ? " on" : "") + '" data-tab="' + i + '" type="button">' + esc(t.label) +
+    (t.sub ? '<span class="tabsub">' + esc(t.sub) + '</span>' : '') + '</button>').join("");
   tabsEl.querySelectorAll(".tab").forEach(b => b.addEventListener("click", () => {
     tab = Number(b.dataset.tab); partFilter = "all"; filter = "all";
     document.querySelectorAll(".chip[data-filter]").forEach(c => c.classList.toggle("on", c.dataset.filter === "all"));
