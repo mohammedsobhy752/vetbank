@@ -499,16 +499,10 @@ function goHome(){
 }
 function loadBookTab(){
   const pdf = subject === "anat" ? "anatomy-book.pdf" : null;
-  const frame = document.getElementById("bookview-frame");
-  const empty = document.getElementById("bookempty");
-  const open = document.getElementById("bookview-open");
-  document.getElementById("bookview-title").textContent = (SUBJECT_META[subject] || {}).name ? ("كتاب " + SUBJECT_META[subject].name) : "كتاب المادة";
-  if (pdf){
-    frame.hidden = false; empty.hidden = true; open.style.display = "";
-    open.href = pdf; frame.src = pdf + "#zoom=page-width";
-  } else {
-    frame.hidden = true; frame.src = "about:blank"; empty.hidden = false; open.style.display = "none";
-  }
+  const m = SUBJECT_META[subject] || {};
+  document.getElementById("bookview-title").textContent = "كتاب " + (m.name || "المادة");
+  if (pdf){ bkLoad(pdf, BK.page || 1); }
+  else { bkLoad(null); }
 }
 function setStab(st){
   stab = st;
@@ -738,29 +732,65 @@ document.addEventListener("click", e => {
   window.scrollTo(0, 0);
 });
 
-/* ---------- book viewer ---------- */
+/* ---------- embedded book viewer ---------- */
+const BK = {doc: null, url: null, page: 1, zoom: 1, busy: false, total: 0};
+if (window.pdfjsLib) pdfjsLib.GlobalWorkerOptions.workerSrc = "pdfjs/pdf.worker.min.js";
+async function bkLoad(url, page){
+  const scroll = document.getElementById("bk-scroll");
+  const empty = document.getElementById("bookempty");
+  if (!url){ scroll.hidden = true; empty.hidden = false; return; }
+  scroll.hidden = false; empty.hidden = true;
+  if (BK.url !== url){
+    BK.url = url; BK.doc = null; BK.page = 1;
+    try { BK.doc = await pdfjsLib.getDocument(url).promise; BK.total = BK.doc.numPages; }
+    catch(e){ empty.hidden = false; empty.textContent = "مقدرتش أحمّل الكتاب."; scroll.hidden = true; return; }
+    document.getElementById("bk-total").textContent = "/ " + BK.total;
+  }
+  BK.page = Math.max(1, Math.min(page || 1, BK.total));
+  document.getElementById("bk-page").value = BK.page;
+  await bkRender();
+}
+async function bkRender(){
+  if (!BK.doc || BK.busy) return;
+  BK.busy = true;
+  try {
+    const page = await BK.doc.getPage(BK.page);
+    const wrap = document.getElementById("bk-scroll");
+    const base = page.getViewport({scale: 1});
+    const avail = Math.max(280, (wrap.clientWidth || 360) - 4);
+    const scale = (avail / base.width) * BK.zoom;
+    const vp = page.getViewport({scale: scale});
+    const canvas = document.getElementById("bk-canvas");
+    const ratio = window.devicePixelRatio || 1;
+    canvas.width = Math.floor(vp.width * ratio);
+    canvas.height = Math.floor(vp.height * ratio);
+    canvas.style.width = Math.floor(vp.width) + "px";
+    canvas.style.height = Math.floor(vp.height) + "px";
+    const ctx = canvas.getContext("2d");
+    await page.render({canvasContext: ctx, viewport: vp,
+      transform: ratio !== 1 ? [ratio, 0, 0, ratio, 0, 0] : null}).promise;
+    wrap.scrollTop = 0;
+  } catch(e){ /* ignore a cancelled render */ }
+  BK.busy = false;
+}
+function bkGo(n){
+  if (!BK.doc) return;
+  const p = Math.max(1, Math.min(n, BK.total));
+  BK.page = p;
+  document.getElementById("bk-page").value = p;
+  bkRender();
+}
+document.getElementById("bk-prev").addEventListener("click", () => bkGo(BK.page - 1));
+document.getElementById("bk-next").addEventListener("click", () => bkGo(BK.page + 1));
+document.getElementById("bk-page").addEventListener("change", e => bkGo(parseInt(e.target.value, 10) || 1));
+document.getElementById("bk-zin").addEventListener("click", () => { BK.zoom = Math.min(3, BK.zoom + 0.25); bkRender(); });
+document.getElementById("bk-zout").addEventListener("click", () => { BK.zoom = Math.max(1, BK.zoom - 0.25); bkRender(); });
 document.addEventListener("click", e => {
   const b = e.target.closest("[data-book]");
   if (!b) return;
-  const pg = b.dataset.book;
-  const f = document.getElementById("book-frame");
-  const t = document.getElementById("book-title");
-  if (t) t.textContent = "الكتاب · ص " + pg;
-  const open = document.getElementById("book-open");
-  if (open) open.href = "anatomy-book.pdf#page=" + pg;
-  if (f) f.src = "anatomy-book.pdf#page=" + pg + "&zoom=page-width";
-  const m = document.getElementById("bookmodal");
-  if (m) m.hidden = false;
-});
-document.getElementById("book-close").addEventListener("click", () => {
-  document.getElementById("bookmodal").hidden = true;
-  document.getElementById("book-frame").src = "about:blank";
-});
-document.getElementById("bookmodal").addEventListener("click", e => {
-  if (e.target.id === "bookmodal"){
-    document.getElementById("bookmodal").hidden = true;
-    document.getElementById("book-frame").src = "about:blank";
-  }
+  const pg = parseInt(b.dataset.book, 10) || 1;
+  setStab("book");
+  bkLoad("anatomy-book.pdf", pg);
 });
 
 /* ---------- exam mode ---------- */

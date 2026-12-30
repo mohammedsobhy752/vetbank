@@ -387,7 +387,15 @@
     border-bottom:1px solid var(--line); font-size:12.5px}
   .bookbar2 b{color:var(--gold); font-size:13px}
   .bookbar2 a{margin-inline-start:auto; color:#8fc7ff; text-decoration:none; font-weight:700; font-size:12px}
-  #bookview-frame{width:100%; height:calc(100vh - 150px); border:0; background:#1b1b1b; display:block}
+  .booknav{display:flex; align-items:center; gap:6px; margin-inline-start:auto}
+  .booknav button{background:var(--card2); border:1px solid var(--line); color:var(--txt); border-radius:8px;
+    min-width:32px; height:30px; font-family:inherit; font-size:14px; font-weight:700; cursor:pointer}
+  .booknav button:hover{border-color:var(--gold); color:var(--gold)}
+  .booknav input{width:52px; height:30px; text-align:center; background:#12171d; border:1px solid var(--line);
+    border-radius:8px; color:var(--txt); font-family:inherit; font-size:12.5px}
+  .booknav span{font-size:11.5px; color:var(--mut)}
+  #bk-scroll{overflow:auto; -webkit-overflow-scrolling:touch; height:calc(100vh - 190px); background:#2a2f36; padding:2px 0 20px}
+  #bk-canvas{display:block; margin:0 auto; background:#fff}
   .bookempty{padding:40px 16px; text-align:center; color:var(--mut); font-size:14px}
   .ans .full.ar{display:none; direction:rtl; text-align:right; unicode-bidi:plaintext;
     color:#d3dde8; font-size:13px; line-height:1.85; margin-top:7px; padding:7px 10px;
@@ -487,9 +495,16 @@
 <section id="bookview" hidden>
   <div class="bookbar2">
     <b id="bookview-title">كتاب المادة</b>
-    <a id="bookview-open" href="#" target="_blank" rel="noopener">فتح في تاب جديد</a>
+    <div class="booknav">
+      <button id="bk-prev" type="button" title="السابق">‹</button>
+      <input id="bk-page" type="text" inputmode="numeric" value="1" aria-label="رقم الصفحة">
+      <span id="bk-total">/ 1</span>
+      <button id="bk-next" type="button" title="التالي">›</button>
+      <button id="bk-zout" type="button" title="تصغير">−</button>
+      <button id="bk-zin" type="button" title="تكبير">+</button>
+    </div>
   </div>
-  <iframe id="bookview-frame" src="about:blank" title="كتاب المادة"></iframe>
+  <div id="bk-scroll"><canvas id="bk-canvas"></canvas></div>
   <div class="bookempty" id="bookempty" hidden>مفيش كتاب للمادة دي لسه.</div>
 </section>
 <main id="list"></main>
@@ -576,15 +591,8 @@
   </div>
   <div id="focusbody"></div>
 </div>
-<div id="bookmodal" hidden class="bookmodalbox">
-  <div class="bookbar">
-    <b id="book-title">الكتاب</b>
-    <a id="book-open" href="anatomy-book.pdf" target="_blank" rel="noopener">فتح في تاب جديد</a>
-    <button id="book-close" type="button">قفل</button>
-  </div>
-  <iframe id="book-frame" src="about:blank" title="الكتاب"></iframe>
-</div>
 <div class="toast" id="toast"></div>
+<script src="pdfjs/pdf.min.js"></script>
 <script src="data.js"></script>
 <script src="app.js"></script>
 </body>
