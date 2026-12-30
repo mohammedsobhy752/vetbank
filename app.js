@@ -928,6 +928,7 @@ async function bkLoad(url, page){
     await bkBuild();
     bkGo(page || 1, true);
   }
+  bkStartTick();
   audFollow();
   if (BK.pendingScroll !== null){
     const y = BK.pendingScroll;
@@ -1034,22 +1035,22 @@ function bkGo(n, silent){
 function bkTrack(){
   const wrap = document.getElementById("bk-scroll");
   if (!BK.doc || !wrap || wrap.hidden) return;
-  const wr = wrap.getBoundingClientRect();
-  let best = BK.current, bestD = Infinity;
-  bkPageEls().forEach(el => {
-    const r = el.getBoundingClientRect();
-    if (r.bottom < wr.top + 4) return;
-    const d = Math.abs(r.top - wr.top);
-    if (d < bestD){ bestD = d; best = Number(el.dataset.page); }
-  });
+  const best = bkCurrentPageFromViewport();
   if (best !== BK.current){
     BK.current = best;
-    document.getElementById("bk-page").value = best;
+    const inp = document.getElementById("bk-page");
+    if (inp) inp.value = best;
   }
-  BK.scroll = Math.round(wrap.scrollTop);
+  BK.scroll = Math.round(wrap.scrollTop || 0);
   audFollow();
   saveUISoon();
 }
+let bkTickTimer = null;
+function bkStartTick(){
+  if (bkTickTimer) return;
+  bkTickTimer = setInterval(() => { if (stab === "book" && BK.doc) bkTrack(); }, 500);
+}
+window.addEventListener("scroll", () => { if (stab === "book") bkTrack(); }, {capture: true, passive: true});
 function bkZoom(d){
   BK.zoom = Math.max(1, Math.min(3, BK.zoom + d));
   const keep = BK.current;
@@ -1328,6 +1329,38 @@ function groupForPage(p){
   rs.forEach(r => { const d = Math.min(Math.abs(p - r.from), Math.abs(p - r.to)); if (d < bd){ bd = d; best = r.g; } });
   return best;
 }
+function bkCurrentPageFromViewport(){
+  const wrap = document.getElementById("bk-scroll");
+  if (!wrap) return BK.current || 1;
+  const wr = wrap.getBoundingClientRect();
+  const vh = window.innerHeight || document.documentElement.clientHeight;
+  const top = Math.max(wr.top, 0);
+  const bottom = Math.min(wr.bottom, vh);
+  if (bottom <= top) return BK.current || 1;
+  const anchor = top + Math.min(180, (bottom - top) * 0.35);
+  let hit = null;
+  bkPageEls().forEach(el => {
+    const r = el.getBoundingClientRect();
+    if (r.top <= anchor && r.bottom >= anchor) hit = Number(el.dataset.page);
+  });
+  if (hit) return hit;
+  let bp = BK.current || 1, bd = Infinity;
+  bkPageEls().forEach(el => {
+    const r = el.getBoundingClientRect();
+    const d = Math.abs(r.top - anchor);
+    if (d < bd){ bd = d; bp = Number(el.dataset.page); }
+  });
+  return bp;
+}
+function groupLabel(gid){
+  const t = topics().filter(x => x.id === gid)[0];
+  if (!t) return "";
+  const rs = (PAGE_GROUPS && PAGE_GROUPS[subject]) || [];
+  const r = rs.filter(x => x.g === gid)[0];
+  const ses = String(t.session || "").replace(/^s/i, "");
+  const pad = n => (n < 10 ? "0" + n : String(n));
+  return "Session " + ses + " · المجموعة " + pad(t.order) + ": من صفحة " + (r ? r.from : "?") + " لصفحة " + (r ? r.to : "?");
+}
 function audFollow(){
   if (stab !== "book") return;
   const g = groupForPage(BK.current || 1);
@@ -1372,7 +1405,7 @@ function audPaint(){
   if (!audTopic){
     if (stab === "book" && curT){
       bar.hidden = false;
-      ttlEl.textContent = "شرح الجزئية: " + curName;
+      ttlEl.textContent = groupLabel(audCurGroup) + " · " + curName;
       playBtn.textContent = "▶";
       playBtn.style.display = AUDIO[curT.session] ? "" : "none";
       document.getElementById("aud-fill").style.width = "0%";
@@ -1387,7 +1420,10 @@ function audPaint(){
   playBtn.style.display = "";
   const el = audEl();
   bar.hidden = false;
-  document.getElementById("aud-ttl").textContent = audLabel || "شرح";
+  const playingSame = !!(curT && audTopic === curT.id);
+  document.getElementById("aud-ttl").textContent = (stab === "book" && curT)
+    ? (groupLabel(audCurGroup) + " · " + (playingSame ? "بيشغّل الشرح" : "بيشغّل: " + (audLabel || "")))
+    : (audLabel || "شرح");
   document.getElementById("aud-play").textContent = el.paused ? "▶" : "⏸";
   const total = audTotal();
   const done = Math.min(total, Math.max(0, (el.currentTime || 0) - audStart));
@@ -1426,6 +1462,7 @@ function audPlayTopic(tid){
   const seek = () => { try{ el.currentTime = audStart; }catch(e){} audPaint(); };
   if (el.readyState >= 1) seek();
   else el.addEventListener("loadedmetadata", seek, {once: true});
+  audApplyRate();
   const pr = el.play();
   if (pr && pr.catch) pr.catch(() => toast("الصوت مش راضي يشتغل — دوس ▶ تاني"));
   audPaint();
@@ -1448,6 +1485,20 @@ document.getElementById("aud-play").addEventListener("click", () => {
   audPaint();
 });
 document.getElementById("aud-x").addEventListener("click", audStop);
+const RATES = [0.75, 1, 1.25, 1.5];
+function audRate(){ const r = parseFloat(localStorage.getItem("vb_rate") || "1"); return RATES.indexOf(r) >= 0 ? r : 1; }
+function audApplyRate(){
+  const el = audEl();
+  el.playbackRate = audRate();
+  const b = document.getElementById("aud-rate");
+  if (b) b.textContent = audRate() + "×";
+}
+document.getElementById("aud-rate").addEventListener("click", () => {
+  const i = RATES.indexOf(audRate());
+  const next = RATES[(i + 1) % RATES.length];
+  try{ localStorage.setItem("vb_rate", String(next)); }catch(e){}
+  audApplyRate();
+});
 document.getElementById("aud-switch").addEventListener("click", () => { if (audCurGroup) audPlayTopic(audCurGroup); });
 document.getElementById("aud-bar").addEventListener("click", e => {
   if (!audTopic) return;
@@ -1477,7 +1528,7 @@ function renderAudRow(){
   box.innerHTML = '<span class="audrowlbl">اسمع الشرح</span>' +
     '<select class="audsel" id="aud-ses">' + ses.map(x =>
       '<option value="' + x + '"' + (x === audSes ? " selected" : "") + '>S' + String(x).replace(/^s/i, "") + '</option>').join("") + '</select>' +
-    tps.map(t => '<button class="audchip" type="button" data-aud="' + t.id + '">مجموعة ' + pad2(t.order) + ' · ▶</button>').join("");
+    tps.map(t => '<button class="audchip' + (t.id === audCurGroup ? " on" : "") + '" type="button" data-aud="' + t.id + '">مجموعة ' + pad2(t.order) + ' · ▶</button>').join("");
   const sel = document.getElementById("aud-ses");
   if (sel) sel.addEventListener("change", e => { audSes = e.target.value; renderAudRow(); });
 }
