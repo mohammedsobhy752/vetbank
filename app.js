@@ -984,6 +984,7 @@ function bkEnsure(n){
     try{
       const tc = await page.getTextContent();
       const frag = document.createDocumentFragment();
+      const made = [];
       tc.items.forEach(item => {
         const str = item.str;
         if (!str || !str.trim()) return;
@@ -996,10 +997,16 @@ function bkEnsure(n){
         sp.style.fontSize = fh.toFixed(2) + "px";
         sp.style.fontFamily = "sans-serif";
         sp.style.width = "auto";
-        sp.style.padding = "0 4px 0 0";
+        sp.style.padding = "0 6px 0 0";
+        made.push({sp: sp, expect: (item.width || 0) * vp.scale});
         frag.appendChild(sp);
       });
       tl.appendChild(frag);
+      made.forEach(m => {
+        const w = m.sp.getBoundingClientRect().width;
+        const need = Math.max(m.expect || 0, w) + 6;
+        if (need > w + 1) m.sp.style.width = Math.round(need) + "px";
+      });
     }catch(e){ /* keep the page usable without a text layer */ }
     w.dataset.done = "1";
     delete w.dataset.busy;
@@ -1087,6 +1094,20 @@ async function mmTranslate(text){
     return t;
   }catch(e){ return ""; }
 }
+async function gtTranslate(text){
+  const key = "g:" + text.slice(0, 300);
+  const c = mmCache();
+  if (c[key]) return c[key];
+  try{
+    const url = "https://translate.googleapis.com/translate_a/single?client=gtx&sl=en&tl=ar&dt=t&q=" + encodeURIComponent(text);
+    const r = await fetch(url);
+    if (!r.ok) return "";
+    const j = await r.json();
+    const out = (j && j[0] ? j[0] : []).map(x => x && x[0] ? x[0] : "").join("").trim();
+    if (out){ mmSave(key, out); return out; }
+  }catch(e){}
+  return "";
+}
 function splitForApi(text, max){
   const words = text.split(" ");
   const out = [];
@@ -1112,7 +1133,8 @@ async function translateSelection(raw){
   const parts = splitForApi(clean, 480);
   const out = [];
   for (let i = 0; i < parts.length; i++){
-    const t = await mmTranslate(parts[i]);
+    let t = await mmTranslate(parts[i]);
+    if (!t) t = await gtTranslate(parts[i]);
     if (t) out.push(t);
     if (i >= 5) break;
   }
@@ -1172,16 +1194,17 @@ function showSelPop(raw, rect){
   SELP.key = full;
   document.getElementById("sp-word").textContent = full.slice(0, 220) + (full.length > 220 ? "…" : "");
   const ar = document.getElementById("sp-ar");
-  ar.hidden = true; ar.textContent = "";
+  ar.hidden = false; ar.textContent = "… جاري الترجمة";
   pop.hidden = false;
   const w = pop.offsetWidth || 200, h = pop.offsetHeight || 80;
   let left = Math.min(window.innerWidth - w - 8, Math.max(8, rect.left + rect.width / 2 - w / 2));
-  let top = rect.top - h - 10;
-  if (top < 8) top = Math.min(window.innerHeight - h - 8, rect.bottom + 10);
+  let top = rect.top - h - 14;
+  if (top < 8) top = Math.min(window.innerHeight - h - 8, rect.bottom + 14);
   pop.style.left = Math.round(left) + "px";
   pop.style.top = Math.round(top) + "px";
   translateSelection(full).then(t => {
-    if (SELP.key === full && t){ ar.textContent = t; ar.hidden = false; }
+    if (SELP.key !== full) return;
+    ar.textContent = t || "مش لاقي ترجمة";
   });
 }
 document.addEventListener("selectionchange", () => {

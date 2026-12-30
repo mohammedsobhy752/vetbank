@@ -326,6 +326,12 @@
     padding:9px 11px; box-shadow:0 10px 26px rgba(0,0,0,.55); max-width:280px}
   #selpop[hidden]{display:none}
   #selpop{max-width:320px}
+  @media (max-width:640px){
+    #selpop{max-width:88vw; padding:11px 13px; border-radius:14px}
+    #selpop .spword{font-size:15px; max-height:96px; line-height:1.55}
+    #selpop .spsay{font-size:14px; padding:8px 14px; border-radius:10px}
+    #selpop .spar{font-size:15.5px; line-height:1.75; max-height:190px}
+  }
   #selpop .spword{font-size:13px; font-weight:700; color:var(--txt); margin-bottom:7px; direction:ltr;
     text-align:left; max-height:74px; overflow:auto; line-height:1.5}
   #selpop .spar{max-height:150px; overflow:auto; line-height:1.6}
