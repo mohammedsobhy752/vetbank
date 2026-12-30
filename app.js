@@ -804,7 +804,7 @@ document.addEventListener("click", e => {
   if (!it) return;
   const text = waPrompt(it);
   const url = "https://wa.me/?text=" + encodeURIComponent(text);
-  window.open(url, "_blank");
+  window.location.href = url;
   copyText(text, () => toast("النص اتنسخ كمان — لو واتساب مفتحش الصقه"));
 });
 
