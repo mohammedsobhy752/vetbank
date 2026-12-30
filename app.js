@@ -956,7 +956,7 @@ $("#dr-start").addEventListener("click", () => {
   const qs = pool.slice(0, Math.min(10, pool.length));
   const t = topics().filter(x => x.id === drillTopic)[0];
   $("#drillsetup").hidden = true;
-  startExamPool(qs, Math.max(5, qs.length), t ? t.name : "دريل");
+  startExamPool(qs, Math.max(5, qs.length), t ? t.name : "دريل", {noShuffle: drillOrd === "seq"});
 });
 $("#ex-start").addEventListener("click", () => {
   startExam($("#ex-part").value, $("#ex-topic").value, Number($("#ex-count").value), Number($("#ex-min").value));
@@ -982,10 +982,10 @@ function startExam(pid, tid, want, mins){
   const label = t ? t.name : (p ? p.name : "كل الأقسام");
   startExamPool(pool.slice(0, Math.min(want, pool.length)), mins, label);
 }
-function startExamPool(pool, mins, label){
+function startExamPool(pool, mins, label, opts){
   const qs = pool.slice();
   if (!qs.length) return;
-  shuffleArr(qs);
+  if (!(opts && opts.noShuffle)) shuffleArr(qs);
   if (exam && exam.timer) clearInterval(exam.timer);
   exam = {qs:qs, i:0, ans:{}, left:mins*60, mins:mins, timer:null, over:false, label:label || "امتحان"};
   lastCfg = {ids:qs.map(x => x.id), mins:mins, label:label || "امتحان"};
@@ -1050,11 +1050,39 @@ function closeExam(){
   exam = null;
   document.getElementById("exammode").hidden = true;
   document.body.style.overflow = "";
+  if (stab === "train" || stab === "exams"){
+    if (filter === "wrong" || filter === "unanswered") rerender();
+    else { applyMarks(); paintStats(); rebuildHeads(); buildPartOptions(); }
+  }
+  if (stab === "report") renderReport();
+}
+function recordExamAnswers(){
+  if (!exam) return false;
+  const st = S();
+  let changed = false;
+  exam.qs.forEach(it => {
+    const a = exam.ans[it.id];
+    if (a === undefined || a === null || a === "") return;
+    const r = st[it.id] || {};
+    if (it.t === "F"){
+      const v = String(a).trim();
+      if (!v) return;
+      r.v = v;
+    } else if (it.t === "E"){
+      r.v = String(a);
+    } else {
+      r.p = a;
+    }
+    st[it.id] = r; changed = true;
+  });
+  if (changed) save();
+  return changed;
 }
 function finishExam(){
   if (!exam || exam.over) return;
   exam.over = true;
   if (exam.timer) clearInterval(exam.timer);
+  recordExamAnswers();
   const used = exam.mins*60 - Math.max(0, exam.left);
   const rows = exam.qs.map(it => {
     const a = exam.ans[it.id];
