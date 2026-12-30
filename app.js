@@ -350,6 +350,54 @@ function answer(it, val){
   paintStats(); rebuildHeads(); buildPartOptions();
   afterAnswer(it);
 }
+/* ---------- answering (wiring) ---------- */
+function cardItem(el){
+  const q = el.closest("#list .q");
+  if (!q) return null;
+  return items().filter(x => x.id === q.dataset.id)[0] || null;
+}
+document.addEventListener("click", e => {
+  const it = cardItem(e.target);
+  if (!it) return;
+  const tf = e.target.closest(".tf");
+  if (tf){ answer(it, Number(tf.dataset.v)); return; }
+  const op = e.target.closest(".opt");
+  if (op){ answer(it, Number(op.dataset.i)); return; }
+  const rv = e.target.closest(".reveal");
+  if (rv){
+    const q = rv.closest("#list .q");
+    if (q) q.classList.add("open");
+    return;
+  }
+  const mk = e.target.closest(".mk");
+  if (mk){
+    const r = S()[it.id] || {};
+    r.p = Number(mk.dataset.self);
+    S()[it.id] = r; save();
+    const q = mk.closest("#list .q");
+    if (q){ q.classList.add("open"); paintCard(q); }
+    paintStats(); rebuildHeads(); buildPartOptions();
+    afterAnswer(it);
+  }
+});
+document.addEventListener("keydown", e => {
+  if (e.key !== "Enter") return;
+  const inp = e.target.closest ? e.target.closest(".blankin") : null;
+  if (!inp) return;
+  const it = cardItem(inp);
+  if (!it) return;
+  e.preventDefault();
+  inp.blur();
+  answer(it, inp.value);
+});
+document.addEventListener("change", e => {
+  const inp = e.target.closest ? e.target.closest(".blankin") : null;
+  if (!inp) return;
+  const it = cardItem(inp);
+  if (!it) return;
+  if (String(inp.value || "").trim()) answer(it, inp.value);
+});
+
 const pendingDrop = new Set();
 let dropObserver = null;
 function deferDrop(it){
