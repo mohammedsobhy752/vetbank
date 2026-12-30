@@ -996,6 +996,7 @@ function bkEnsure(n){
         sp.style.fontSize = fh.toFixed(2) + "px";
         sp.style.fontFamily = "sans-serif";
         sp.style.width = "auto";
+        sp.style.padding = "0 4px 0 0";
         frag.appendChild(sp);
       });
       tl.appendChild(frag);
@@ -1157,7 +1158,7 @@ function speakEn(text){
   try{
     const u = new SpeechSynthesisUtterance(text);
     u.lang = "en-US";
-    u.rate = 0.9;
+    u.rate = 0.8;
     if (en.length) u.voice = en[0];
     speechSynthesis.cancel();
     speechSynthesis.speak(u);
