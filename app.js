@@ -94,6 +94,7 @@ function paintStats(){
   $("#s-total").textContent = s.total; $("#s-done").textContent = s.done;
   $("#s-right").textContent = s.right; $("#s-wrong").textContent = s.wrong; $("#s-left").textContent = s.left;
   paintChips();
+  paintFocus();
 }
 function esc(s){ return String(s).replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c])); }
 
@@ -220,6 +221,7 @@ function card(it, num){
   if (it.exams) body += '<div class="examrow">' + esc(it.exams) + '</div>';
   if (it.sec && subject === "chem") body += '<div class="examrow">Section ' + esc(it.sec) + '</div>';
   if (it.src && subject === "anat") body += '<div class="examrow">' + esc(it.src) + '</div>';
+  if (it.bp && subject === "anat") body += '<div class="bookrow"><button class="bookbtn" type="button" data-book="' + it.bp + '">افتح الكتاب · ص ' + it.bp + '</button></div>';
   if (it.t === "M") body += '<div class="optwrap"><div class="opts">' +
       it.opts.map((o,i) => '<button class="opt" type="button" data-i="' + i + '">' + esc(o) + '</button>').join("") + '</div></div>';
   if (it.t === "F") body += '<div class="optwrap"><input class="blankin" type="text" placeholder="type the answer" autocomplete="off" autocapitalize="off" spellcheck="false"></div>';
@@ -606,6 +608,103 @@ $("#sync-load").addEventListener("click", () => {
   }
 })();
 
+
+/* ---------- focus report ---------- */
+function sessionStats(pid){
+  const arr = partItems(pid);
+  let ans = 0, right = 0;
+  arr.forEach(it => { if (isAnswered(it)){ ans++; if (isRight(it)) right++; } });
+  return {n: arr.length, ans: ans, right: right, wrong: ans - right, pct: ans ? Math.round(right / ans * 100) : null};
+}
+function focusSentence(t, st){
+  const ses = String(t.session || '').replace(/^s/i, '');
+  const drill = 'ثم دريل ١٠';
+  if (t.start !== undefined && t.start !== null) return 'ذاكر من ' + mmss(t.start) + ' في فيديو S' + ses + ' ' + drill;
+  return 'اعمل دريل ١٠ على المجموعة';
+}
+function focusRow(t, st){
+  const ses = String(t.session || '').replace(/^s/i, '');
+  const pad = n => (n < 10 ? "0" + n : String(n));
+  const pct = st.pct === null ? "—" : st.pct + "%";
+  return '<div class="frow">' +
+    '<div class="ft"><bdi>' + esc('S' + ses + ' · مجموعة ' + pad(t.order)) + '</bdi> · ' + esc(t.name) + '</div>' +
+    '<div class="fm"><bdi class="fp">' + pct + '</bdi> على <bdi>' + st.ans + '</bdi> من <bdi>' + st.n + '</bdi> · ' +
+      (st.wrong ? '<bdi class="fw">' + st.wrong + ' غلط</bdi>' : '<bdi class="fw ok">مفيش غلط</bdi>') + '</div>' +
+    '<div class="fs">' + esc(focusSentence(t, st)) + '</div>' +
+    '<div class="fb"><button class="fbtn go" type="button" data-drill="' + t.id + '">دريل ١٠</button>' +
+      '<button class="fbtn" type="button" data-open="' + t.id + '">افتح المجموعة</button></div>' +
+    '</div>';
+}
+function paintFocus(){
+  const box = document.getElementById("focusbody");
+  if (!box || document.getElementById("focusview").hidden) return;
+  const tps = topics();
+  const rows = tps.map(t => ({t: t, s: topicStats(t.id)}));
+  const done = rows.filter(r => r.s.ans > 0)
+    .sort((a, b) => (a.s.pct - b.s.pct) || ((b.s.ans - b.s.right) - (a.s.ans - a.s.right)));
+  const fresh = rows.filter(r => r.s.ans === 0);
+  let h = '';
+  h += '<div class="fsec">أضعف المجموعات — ابدأ من هنا</div>';
+  h += done.length ? done.slice(0, 8).map(r => focusRow(r.t, r.s)).join("")
+                   : '<div class="fempty">لسه محلتش أي سؤال. ابدأ بأي مجموعة وارجع هنا.</div>';
+  if (fresh.length){
+    h += '<div class="fsec">لسه محلتش (' + fresh.length + ')</div>';
+    h += fresh.map(r => focusRow(r.t, r.s)).join("");
+  }
+  const sess = parts().map(p2 => ({p: p2, s: sessionStats(p2.id)}))
+    .filter(r => r.s.ans > 0)
+    .sort((a, b) => (a.s.pct - b.s.pct) || (b.s.wrong - a.s.wrong));
+  if (sess.length){
+    h += '<div class="fsec">الجلسات</div>';
+    h += sess.map(r => '<div class="frow srow"><div class="ft"><bdi>' + esc(r.p.name) + '</bdi> · ' + esc(r.p.sub || "") + '</div>' +
+      '<div class="fm"><bdi class="fp">' + r.s.pct + '%</bdi> على <bdi>' + r.s.ans + '</bdi> من <bdi>' + r.s.n + '</bdi> · ' +
+      (r.s.wrong ? '<bdi class="fw">' + r.s.wrong + ' غلط</bdi>' : '<bdi class="fw ok">مفيش غلط</bdi>') + '</div></div>').join("");
+  }
+  box.innerHTML = h;
+}
+document.getElementById("btn-focus").addEventListener("click", () => {
+  document.getElementById("focusview").hidden = false;
+  document.getElementById("focusview").scrollTop = 0;
+  paintFocus();
+});
+document.getElementById("focus-close").addEventListener("click", () => { document.getElementById("focusview").hidden = true; });
+document.addEventListener("click", e => {
+  const o = e.target.closest("[data-open]");
+  if (!o) return;
+  const tid = o.dataset.open;
+  const t = topics().filter(x => x.id === tid)[0];
+  if (!t) return;
+  document.getElementById("focusview").hidden = true;
+  partFilter = t.session; topicFilter = tid; filter = "all";
+  document.querySelectorAll(".chip[data-filter]").forEach(c => c.classList.toggle("on", c.dataset.filter === "all"));
+  rerender();
+  window.scrollTo(0, 0);
+});
+
+/* ---------- book viewer ---------- */
+document.addEventListener("click", e => {
+  const b = e.target.closest("[data-book]");
+  if (!b) return;
+  const pg = b.dataset.book;
+  const f = document.getElementById("book-frame");
+  const t = document.getElementById("book-title");
+  if (t) t.textContent = "الكتاب · ص " + pg;
+  const open = document.getElementById("book-open");
+  if (open) open.href = "anatomy-book.pdf#page=" + pg;
+  if (f) f.src = "anatomy-book.pdf#page=" + pg + "&zoom=page-width";
+  const m = document.getElementById("bookmodal");
+  if (m) m.hidden = false;
+});
+document.getElementById("book-close").addEventListener("click", () => {
+  document.getElementById("bookmodal").hidden = true;
+  document.getElementById("book-frame").src = "about:blank";
+});
+document.getElementById("bookmodal").addEventListener("click", e => {
+  if (e.target.id === "bookmodal"){
+    document.getElementById("bookmodal").hidden = true;
+    document.getElementById("book-frame").src = "about:blank";
+  }
+});
 
 /* ---------- exam mode ---------- */
 let exam = null;

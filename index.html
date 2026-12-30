@@ -315,6 +315,35 @@
 
   /* ---- terminology site ---- */
   .examrow{font-size:10.5px; color:#b6b3a0; letter-spacing:.4px; padding:0 12px 7px}
+  .bookrow{padding:0 12px 8px}
+  .bookbtn{border:1px solid #25405c; background:#141c24; color:#8fc7ff; border-radius:8px;
+    padding:4px 10px; font-family:inherit; font-size:11.5px; font-weight:700; cursor:pointer}
+  .bookbtn:hover{border-color:#3d6a99}
+  #focusview{position:fixed; inset:0; z-index:85; background:var(--bg); overflow:auto; padding:0 0 30px}
+  #focusview[hidden]{display:none}
+  #focusbody{padding:12px 12px 30px}
+  .fsec{font-size:12px; font-weight:800; color:var(--gold); margin:16px 2px 8px}
+  .fsec:first-child{margin-top:4px}
+  .frow{background:var(--card); border:1px solid var(--line); border-radius:12px; padding:10px 12px; margin-bottom:8px}
+  .frow .ft{font-size:13.5px; font-weight:700; color:var(--txt); line-height:1.5}
+  .frow .fm{font-size:12px; color:var(--mut); margin-top:4px; direction:rtl; unicode-bidi:isolate}
+  .frow .fp{color:#8fc7ff; font-weight:800}
+  .frow .fw{color:var(--red); font-weight:700}
+  .frow .fw.ok{color:var(--green)}
+  .frow .fs{font-size:12px; color:#c9d4e0; margin-top:5px}
+  .frow .fb{display:flex; gap:6px; margin-top:8px}
+  .fbtn{flex:1 1 0; min-height:34px; border-radius:9px; border:1px solid var(--line); background:var(--card2);
+    color:var(--txt); font-family:inherit; font-size:12px; font-weight:700; cursor:pointer}
+  .fbtn.go{background:rgba(217,178,90,.14); border-color:var(--gold); color:var(--gold)}
+  .fempty{font-size:12.5px; color:var(--mut); padding:8px 2px}
+  .bookmodalbox{position:fixed; inset:0; z-index:90; background:rgba(6,9,12,.9); display:flex; flex-direction:column}
+  .bookbar{display:flex; align-items:center; gap:10px; padding:10px 12px; background:#141a21;
+    border-bottom:1px solid var(--line); font-size:12.5px; color:var(--txt)}
+  .bookbar b{color:var(--gold); font-size:13px}
+  .bookbar a{margin-inline-start:auto; color:#8fc7ff; text-decoration:none; font-weight:700; font-size:12px}
+  .bookbar button{background:var(--card2); border:1px solid var(--line); color:var(--txt); border-radius:8px;
+    padding:5px 12px; font-family:inherit; font-size:12px; cursor:pointer}
+  #book-frame{flex:1 1 auto; width:100%; border:0; background:#1b1b1b}
   .optwrap{padding:0 12px 10px}
   .blankin.good{border-bottom-color:var(--green); color:var(--green); font-weight:700}
   .blankin.bad{border-bottom-color:var(--red); color:var(--red)}
@@ -407,6 +436,7 @@
     <button class="chip" id="btn-sync" type="button">Sync devices</button>
     <button class="chip" id="btn-exam" type="button">وضع الامتحان</button>
     <button class="chip" id="btn-weak" type="button" style="display:none">أضعف 5 أجزاء</button>
+    <button class="chip" id="btn-focus" type="button">تركز على إيه</button>
     <button class="chip reset" id="btn-reset" type="button">Reset</button>
   </div>
   <div class="scopenote" id="scope-note"></div>
@@ -487,6 +517,21 @@
     <button class="exbtn" id="ex-prev" type="button">Previous</button>
     <button class="exbtn go" id="ex-next" type="button">Next</button>
   </div>
+</div>
+<div id="focusview" hidden>
+  <div class="exbar">
+    <span class="exlbl">تركز على إيه</span>
+    <button class="exclose" id="focus-close" type="button">قفل</button>
+  </div>
+  <div id="focusbody"></div>
+</div>
+<div id="bookmodal" hidden class="bookmodalbox">
+  <div class="bookbar">
+    <b id="book-title">الكتاب</b>
+    <a id="book-open" href="anatomy-book.pdf" target="_blank" rel="noopener">فتح في تاب جديد</a>
+    <button id="book-close" type="button">قفل</button>
+  </div>
+  <iframe id="book-frame" src="about:blank" title="الكتاب"></iframe>
 </div>
 <div class="toast" id="toast"></div>
 <script src="data.js"></script>
