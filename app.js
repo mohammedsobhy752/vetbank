@@ -234,7 +234,7 @@ function card(it, num){
       '<button class="mk wrong" type="button" data-self="0">Missed it</button></div>' : '') +
     '<div class="qacts">' +
       (it.bp && subject === "anat" ? '<button class="qact book" type="button" data-book="' + it.bp + '">افتح الكتاب · ص ' + it.bp + '</button>' : '') +
-      '<button class="qact gem" type="button" data-gem="' + esc(it.id) + '">اشرح بـGemini</button>' +
+      '<button class="qact wa" type="button" data-wa="' + esc(it.id) + '">اشرح على واتساب</button>' +
     '</div>' +
     '</div>';
   d.innerHTML = body;
@@ -790,24 +790,22 @@ document.addEventListener("click", e => {
   window.scrollTo(0, 0);
 });
 
-/* ---------- ask Gemini ---------- */
-function geminiPrompt(it){
-  let s = 'اشرح لي السؤال ده بالتفصيل: ' + it.q;
-  if (it.opts && it.opts.length) s += ' — الاختيارات: ' + it.opts.join(' / ');
+/* ---------- explain on WhatsApp ---------- */
+function waPrompt(it){
   const ans = (it.t === "F" || it.t === "E") ? it.a : (it.opts ? it.opts[it.c] : "");
-  if (ans) s += ' — والإجابة الصح: ' + ans;
-  s += '. أنا مش فاهمه.';
+  let s = "Explain this question and why the answer is correct: " + it.q;
+  if (ans) s += "\nAnswer: " + ans;
   return s;
 }
 document.addEventListener("click", e => {
-  const b = e.target.closest("[data-gem]");
+  const b = e.target.closest("[data-wa]");
   if (!b) return;
-  const it = itemById(b.dataset.gem);
+  const it = itemById(b.dataset.wa);
   if (!it) return;
-  const prompt = geminiPrompt(it);
-  const url = "https://gemini.google.com/app?q=" + encodeURIComponent(prompt);
+  const text = waPrompt(it);
+  const url = "https://wa.me/?text=" + encodeURIComponent(text);
   window.open(url, "_blank");
-  copyText(prompt, () => toast("البرومبت اتنسخ، الصقه لو Gemini مملاهوش"));
+  copyText(text, () => toast("النص اتنسخ كمان — لو واتساب مفتحش الصقه"));
 });
 
 /* ---------- embedded book viewer ---------- */
