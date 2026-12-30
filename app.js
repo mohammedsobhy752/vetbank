@@ -133,7 +133,7 @@ function card(it, num){
       it.opts.map((o,i) => '<button class="opt" type="button" data-i="' + i + '">' + esc(o) + '</button>').join("") + '</div></div>';
   if (it.t === "F") body += '<div class="optwrap"><input class="blankin" type="text" placeholder="type the answer" autocomplete="off" autocapitalize="off" spellcheck="false"></div>';
   if (it.t === "E") body += '<div class="optwrap"><textarea class="myans" rows="3" placeholder="Write your answer, then show the model answer" autocomplete="off" spellcheck="false"></textarea></div>';
-  const answer = it.t === "M" ? esc(it.opts[it.c]) : esc(it.a);
+  const answer = (it.t === "F" || it.t === "E") ? esc(it.a) : esc(it.opts[it.c]);
   body += '<div class="ans"><div class="lbl">' + (it.t === "E" ? "Model answer" : "Answer") + '</div><div class="atxt">' + answer + '</div>' +
     (it.e ? '<div class="full">' + esc(it.e) + '</div>' : '') +
     (it.eAr ? '<div class="full ar" dir="rtl" lang="ar">' + esc(it.eAr) + '</div>' : '') +
