@@ -856,7 +856,9 @@ document.addEventListener("click", e => {
   if (!it) return;
   const prompt = geminiPrompt(it);
   const url = "https://gemini.google.com/app?q=" + encodeURIComponent(prompt);
-  window.open(url, "_blank");
+  const a = document.createElement("a");
+  a.href = url; a.target = "_blank"; a.rel = "noopener";
+  document.body.appendChild(a); a.click(); a.remove();
   copyText(prompt, () => toast("السؤال اتنسخ"));
 });
 
