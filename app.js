@@ -1006,6 +1006,9 @@ function audEl(){
     aud.addEventListener("play", audPaint);
     aud.addEventListener("pause", audPaint);
     aud.addEventListener("loadedmetadata", audPaint);
+    aud.id = "vb-audio";
+    aud.style.display = "none";
+    document.body.appendChild(aud);
   }
   return aud;
 }
