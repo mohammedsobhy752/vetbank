@@ -212,14 +212,15 @@
   select{background:var(--card2); color:var(--txt); border:1px solid var(--line);
     border-radius:10px; padding:6px 8px; font-family:inherit; font-size:13px; max-width:460px}
   @media (max-width:560px){ #partsel{flex:1 1 100%; max-width:100%; font-size:11.5px; padding-inline:8px} }
-  .tophead{display:flex; align-items:baseline; gap:6px; margin:14px 14px 7px; padding:5px 9px;
+  .tophead{display:block; margin:14px 14px 7px; padding:7px 10px;
     background:#161d25; border:1px solid #232c35; border-inline-start:3px solid var(--gold); border-radius:8px}
+  .tophead .trow{display:flex; align-items:baseline; gap:6px; flex-wrap:wrap}
   .tophead .tcheck{color:var(--mut); font-weight:900; font-size:11px}
   .tophead .tcheck.done{color:var(--green)}
   .tophead .tn{font-size:12.5px; font-weight:700; color:#dfe6ee}
   .tophead .tc{font-size:11.5px; color:var(--gold); font-weight:700}
-  .tophead .td{font-size:10.5px; color:var(--mut); font-variant-numeric:tabular-nums}
-  .tophead .tacts{margin-inline-start:auto; display:flex; gap:5px; flex-wrap:wrap}
+  .tophead .td{font-size:10.5px; color:var(--mut); font-variant-numeric:tabular-nums; margin-inline-start:auto}
+  .tophead .tacts{display:flex; gap:6px; flex-wrap:wrap; margin-top:7px}
   .tophead .tbtn{border:1px solid var(--line); background:#1b232c; color:var(--gold); border-radius:7px;
     padding:3px 8px; font-family:inherit; font-size:10.5px; font-weight:700; cursor:pointer; white-space:nowrap}
   .tophead .tbtn:hover{border-color:var(--gold)}
@@ -401,7 +402,7 @@
     <select id="topicsel"><option value="all">All topics</option></select>
     <button class="chip" id="btn-sync" type="button">Sync devices</button>
     <button class="chip" id="btn-exam" type="button">وضع الامتحان</button>
-    <button class="chip" id="btn-weak" type="button" style="display:none">أضعف ٥ أجزاء</button>
+    <button class="chip" id="btn-weak" type="button" style="display:none">أضعف 5 أجزاء</button>
     <button class="chip reset" id="btn-reset" type="button">Reset</button>
   </div>
   <div class="scopenote" id="scope-note"></div>

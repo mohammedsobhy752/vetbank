@@ -151,14 +151,16 @@ function topicHead(tid){
   const pad = n => (n < 10 ? "0" + n : String(n));
   const d = document.createElement("div");
   d.className = "tophead"; d.dataset.tid = tid;
-  d.innerHTML = '<span class="tcheck' + (full ? " done" : "") + '">' + (full ? "✓" : "○") + '</span>' +
-    '<span class="tn">' + esc(pad(t ? t.order : 0) + " · " + (t ? t.name : "")) + '</span>' +
-    '<span class="tc">' + st.n + ' سؤال · ' + (st.pct === null ? "—" : st.pct + "%") + '</span>' +
-    '<span class="td">' + st.ans + "/" + st.n + '</span>' +
-    '<span class="tacts">' +
-      '<button class="tbtn" type="button" data-drill="' + tid + '">دريل ١٠</button>' +
+  d.innerHTML = '<div class="trow">' +
+      '<span class="tcheck' + (full ? " done" : "") + '">' + (full ? "✓" : "○") + '</span>' +
+      '<span class="tn">' + esc(pad(t ? t.order : 0) + " · " + (t ? t.name : "")) + '</span>' +
+      '<span class="tc">' + st.n + ' سؤال · ' + (st.pct === null ? "—" : st.pct + "%") + '</span>' +
+      '<span class="td">' + st.ans + "/" + st.n + '</span>' +
+    '</div>' +
+    '<div class="tacts">' +
+      '<button class="tbtn" type="button" data-drill="' + tid + '">دريل 10 أسئلة</button>' +
       (studyBtn(t) || '<button class="tbtn ghost" type="button" disabled>ذاكر الجزء</button>') +
-    '</span>';
+    '</div>';
   return d;
 }
 function buildPartOptions(){
