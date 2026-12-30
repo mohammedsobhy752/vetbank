@@ -1207,8 +1207,6 @@ setView("home");
 $("#subj-title").textContent = "المواد";
 $("#subj-sub").textContent = "اختار المادة اللي عايز تذاكرها";
 buildPartOptions(); buildTopicOptions(); buildScope(); renderChunk();
-})();
-
 /* reopen where the user was after a refresh */
 (function reopenLast(){
   let last = null;
@@ -1219,4 +1217,5 @@ buildPartOptions(); buildTopicOptions(); buildScope(); renderChunk();
   if (!st) return;
   openSubject(last, true);
   restoreUI();
+})();
 })();
