@@ -423,68 +423,104 @@ function selfMark(it, val){
 function rerender(){ pendingDrop.clear(); $("#list").innerHTML = ""; rendered = 0; buildPartOptions(); buildTopicOptions(); buildScope(); renderChunk(); }
 function toast(m){ const t = $("#toast"); t.textContent = m; t.classList.add("show"); clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove("show"), 1600); }
 
-function renderSubjectChips(){
-  document.querySelectorAll(".subj").forEach(b => b.classList.toggle("on", b.dataset.subject === subject));
-  const tabsEl = $("#tabs");
-  tabsEl.innerHTML = tabs().map((t,i) => '<button class="tab' + (i === tab ? " on" : "") + '" data-tab="' + i + '" type="button">' + esc(t.label) +
-    (t.sub ? '<span class="tabsub">' + esc(t.sub) + '</span>' : '') + '</button>').join("");
-  tabsEl.querySelectorAll(".tab").forEach(b => b.addEventListener("click", () => {
-    tab = Number(b.dataset.tab); partFilter = "all"; topicFilter = "all"; filter = "all";
-    document.querySelectorAll(".chip[data-filter]").forEach(c => c.classList.toggle("on", c.dataset.filter === "all"));
-    document.querySelectorAll(".subj").forEach(x => x.classList.toggle("on", x.dataset.subject === subject));
-    renderSubjectChips(); rerender();
-  }));
+const SUBJECT_META = {
+  anat: { name: "الأناتومي", en: "Anatomy", color: "#d9b25a",
+    sub: "11 جلسة · مجموعات وفيديو وكتاب",
+    icon: '<svg viewBox="0 0 24 24"><path d="M8 3c-2 0-3 1.4-3 3.2 0 1 .3 1.7.3 2.6 0 1.3-.8 2-1.4 3.2-.5 1-.6 2.4.4 3.3.8.7 1.7.6 2.2 1.5.4.8.3 1.9 1.1 2.6.9.8 2.4.6 3-.4"/><path d="M16 3c2 0 3 1.4 3 3.2 0 1-.3 1.7-.3 2.6 0 1.3.8 2 1.4 3.2.5 1 .6 2.4-.4 3.3-.8.7-1.7.6-2.2 1.5-.4.8-.3 1.9-1.1 2.6-.9.8-2.4.6-3-.4"/><path d="M12 3v18"/></svg>' },
+  hist: { name: "الهيستولوجي", en: "Histology", color: "#8fc7ff",
+    sub: "الأسئلة لسه هتنزل",
+    icon: '<svg viewBox="0 0 24 24"><path d="M6 20l4-4"/><path d="M14 4l6 6"/><circle cx="9" cy="15" r="4"/><path d="M4 20l2-2"/><path d="M13 5l6 6"/><circle cx="16.5" cy="7.5" r="2.5"/></svg>' },
+  chem: { name: "الكيمستري", en: "Chemistry", color: "#8fe0b8",
+    sub: "عضوية وفيزيائية",
+    icon: '<svg viewBox="0 0 24 24"><path d="M9 3h6"/><path d="M10 3v5.5L5.5 17a2.5 2.5 0 0 0 2.2 3.5h8.6a2.5 2.5 0 0 0 2.2-3.5L14 8.5V3"/><path d="M7 14h10"/></svg>' }
+};
+let stab = "train";
+function subjectTabList(){
+  const out = [{id: "train", label: "التدريب"}];
+  if (DATA[subject].tabs[1]) out.push({id: "exams", label: "الامتحانات"});
+  out.push({id: "book", label: "كتاب المادة"});
+  return out;
 }
-function setSubject(s){
-  subject = s; tab = 0; partFilter = "all"; topicFilter = "all"; filter = "all";
+function renderSubjectTabs(){
+  const bar = $("#subjtabbar");
+  bar.innerHTML = subjectTabList().map(t =>
+    '<button class="tab' + (t.id === stab ? " on" : "") + '" data-stab="' + t.id + '" type="button">' + esc(t.label) + '</button>').join("");
+  bar.querySelectorAll(".tab").forEach(b => b.addEventListener("click", () => setStab(b.dataset.stab)));
+}
+function setView(v){
+  document.body.classList.toggle("home", v === "home");
+  document.body.classList.toggle("subject", v === "subject");
+  document.getElementById("home").hidden = v !== "home";
+  document.getElementById("subjectpage").hidden = v !== "subject";
+  document.getElementById("btn-back").hidden = v !== "subject";
+}
+function renderHome(){
+  const box = document.getElementById("homecards");
+  box.innerHTML = SUBJECTS.map(sb => {
+    const m = SUBJECT_META[sb.id] || {name: sb.label, en: "", color: "#d9b25a", icon: "", sub: ""};
+    const tb = DATA[sb.id].tabs;
+    const trainN = tb[0] ? tb[0].items.length : 0;
+    const examN = tb[1] ? tb[1].items.length : 0;
+    const meta = trainN ? (trainN + " سؤال" + (examN ? " · " + examN + " امتحان" : "")) : "الأسئلة لسه هتنزل";
+    return '<button class="subjcard" type="button" data-subject="' + sb.id + '" style="--ac:' + m.color + '">' +
+      '<span class="scicon">' + m.icon + '</span>' +
+      '<span class="scname">' + esc(m.name) + '</span>' +
+      '<span class="scen">' + esc(m.en) + '</span>' +
+      '<span class="scmeta">' + esc(meta) + '</span></button>';
+  }).join("");
+  box.querySelectorAll(".subjcard").forEach(b => b.addEventListener("click", () => openSubject(b.dataset.subject)));
+}
+function openSubject(id){
+  subject = id; stab = "train"; tab = 0;
+  partFilter = "all"; topicFilter = "all"; filter = "all";
   document.querySelectorAll(".chip[data-filter]").forEach(c => c.classList.toggle("on", c.dataset.filter === "all"));
-  renderSubjectChips(); rerender();
+  const m = SUBJECT_META[id] || {};
+  $("#subj-title").textContent = m.name || id;
+  $("#subj-sub").textContent = m.sub || "";
+  setView("subject");
+  document.getElementById("bookview").hidden = true;
+  document.body.classList.remove("book");
+  renderSubjectTabs();
+  rerender();
+  window.scrollTo(0, 0);
 }
-document.querySelectorAll(".subj").forEach(b => b.addEventListener("click", () => setSubject(b.dataset.subject)));
-
-document.addEventListener("click", e => {
-  const q = e.target.closest("#list .q");
-  if (!q) return;
-  const it = items().filter(x => x.id === q.dataset.id)[0];
-  if (!it) return;
-  const tf = e.target.closest(".tf"); if (tf){ answer(it, Number(tf.dataset.v)); return; }
-  const opt = e.target.closest(".opt"); if (opt){ answer(it, Number(opt.dataset.i)); return; }
-  const mk = e.target.closest(".mk");
-  if (mk){ selfMark(it, Number(mk.dataset.self)); return; }
-  const rv = e.target.closest(".reveal");
-  if (rv){
-    if (it.t === "E"){
-      const ta = q.querySelector(".myans");
-      const txt = ((ta && ta.value) || "").trim();
-      if (!txt && !q.classList.contains("open")){ toast("Write your answer first"); if (ta) ta.focus(); return; }
-      const rr = S()[it.id] || {}; rr.v = txt; S()[it.id] = rr; save();
-    }
-    const open = q.classList.toggle("open");
-    rv.textContent = open ? (it.t === "E" ? "Hide model answer" : "Hide answer") : (it.t === "E" ? "Show model answer" : "Show answer");
-    paintCard(q);
+function goHome(){
+  setView("home");
+  document.getElementById("bookview").hidden = true;
+  document.body.classList.remove("book");
+  $("#subj-title").textContent = "المواد";
+  $("#subj-sub").textContent = "اختار المادة اللي عايز تذاكرها";
+  renderHome();
+  window.scrollTo(0, 0);
+}
+function loadBookTab(){
+  const pdf = subject === "anat" ? "anatomy-book.pdf" : null;
+  const frame = document.getElementById("bookview-frame");
+  const empty = document.getElementById("bookempty");
+  const open = document.getElementById("bookview-open");
+  document.getElementById("bookview-title").textContent = (SUBJECT_META[subject] || {}).name ? ("كتاب " + SUBJECT_META[subject].name) : "كتاب المادة";
+  if (pdf){
+    frame.hidden = false; empty.hidden = true; open.style.display = "";
+    open.href = pdf; frame.src = pdf + "#zoom=page-width";
+  } else {
+    frame.hidden = true; frame.src = "about:blank"; empty.hidden = false; open.style.display = "none";
   }
-});
-document.addEventListener("keydown", e => {
-  if (e.key === "Enter" && e.target.classList && e.target.classList.contains("blankin")){
-    const q = e.target.closest(".q"); const it = items().filter(x => x.id === q.dataset.id)[0];
-    answer(it, e.target.value); e.target.blur();
-  }
-});
-document.addEventListener("input", e => {
-  if (e.target.classList && e.target.classList.contains("myans")){
-    const ta = e.target;
-    ta.style.height = "auto"; ta.style.height = Math.max(64, ta.scrollHeight) + "px";
-    const q = ta.closest(".q"); if (!q) return;
-    const it = items().filter(x => x.id === q.dataset.id)[0]; if (!it) return;
-    const rr = S()[it.id] || {}; rr.v = ta.value; S()[it.id] = rr; save();
-  }
-});
-document.addEventListener("change", e => {
-  if (e.target.classList && e.target.classList.contains("blankin")){
-    const q = e.target.closest(".q"); const it = items().filter(x => x.id === q.dataset.id)[0];
-    answer(it, e.target.value);
-  }
-});
+}
+function setStab(st){
+  stab = st;
+  if (st === "train") tab = 0;
+  else if (st === "exams") tab = 1;
+  renderSubjectTabs();
+  const isBook = st === "book";
+  document.getElementById("bookview").hidden = !isBook;
+  document.body.classList.toggle("book", isBook);
+  document.getElementById("btn-exam-year").style.display = st === "exams" ? "" : "none";
+  if (isBook){ loadBookTab(); return; }
+  partFilter = "all"; topicFilter = "all";
+  rerender();
+  window.scrollTo(0, 0);
+}
+$("#btn-back").addEventListener("click", goHome);
 document.querySelectorAll(".chip[data-filter]").forEach(c => c.addEventListener("click", () => {
   filter = c.dataset.filter;
   document.querySelectorAll(".chip[data-filter]").forEach(x => x.classList.toggle("on", x === c));
@@ -721,6 +757,7 @@ $("#btn-exam").addEventListener("click", () => {
   const counts = [10,20,30,50,75,100].filter(n => n < tot).concat([tot]);
   $("#ex-count").innerHTML = counts.map(n => '<option value="' + n + '">' + (n === tot ? "الكل (" + n + ")" : n + " سؤال") + '</option>').join("");
   $("#ex-count").value = String(Math.min(20, tot));
+  $("#ex-min").value = stab === "exams" ? "120" : "20";
   buildExamTopics($("#ex-part").value);
   $("#examsetup").hidden = false;
 });
@@ -737,6 +774,13 @@ function buildExamTopics(pid){
 }
 $("#ex-part").addEventListener("change", e => buildExamTopics(e.target.value));
 $("#ex-cancel").addEventListener("click", () => { $("#examsetup").hidden = true; });
+$("#btn-exam-year").addEventListener("click", () => {
+  const pid = partFilter === "all" ? "all" : partFilter;
+  const pool = (pid === "all" ? items() : partItems(pid)).slice();
+  if (!pool.length){ toast("مفيش أسئلة"); return; }
+  const label = pid === "all" ? "كل السنوات" : ((parts().filter(p => p.id === pid)[0] || {}).name || "امتحان");
+  startExamPool(pool, 120, label);
+});
 $("#btn-weak").addEventListener("click", () => {
   const ranked = topics().map(t => ({t:t, s:topicStats(t.id)})).filter(r => r.s.ans > 0)
     .sort((a,b) => (a.s.pct - b.s.pct) || (b.s.ans - a.s.ans)).slice(0,5);
@@ -906,6 +950,9 @@ function finishExam(){
 
 /* boot */
 migrateResetIds();
-renderSubjectChips();
+renderHome();
+setView("home");
+$("#subj-title").textContent = "المواد";
+$("#subj-sub").textContent = "اختار المادة اللي عايز تذاكرها";
 buildPartOptions(); buildTopicOptions(); buildScope(); renderChunk();
 })();

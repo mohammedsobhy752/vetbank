@@ -352,6 +352,35 @@
   .subj.on{background:var(--gold); border-color:var(--gold); color:#14181d}
   .syncfield{width:100%;margin:6px 0 4px;padding:9px 10px;border-radius:9px;border:1px solid var(--line);background:#12171d;color:var(--txt);font-family:inherit;font-size:12px;direction:ltr}
   .subh{font-size:11.5px; color:var(--mut); margin:-2px 0 6px}
+  .brandrow{display:flex; align-items:center; gap:8px; margin-bottom:4px}
+  .brandrow h1{margin:0}
+  .backbtn{background:var(--card2); border:1px solid var(--line); color:var(--gold); border-radius:9px;
+    padding:4px 10px; font-family:inherit; font-size:11.5px; font-weight:700; cursor:pointer}
+  body.home #list, body.home #empty, body.home footer{display:none}
+  body.book #list, body.book #empty, body.book .ctrls, body.book .scopenote, body.book .stats, body.book footer{display:none}
+  #home{padding:14px 12px 30px}
+  .homegrid{display:grid; grid-template-columns:1fr 1fr; gap:10px}
+  @media (max-width:520px){ .homegrid{grid-template-columns:1fr} }
+  .subjcard{display:flex; flex-direction:column; align-items:flex-start; gap:2px; text-align:start;
+    background:linear-gradient(160deg, rgba(255,255,255,.04), rgba(255,255,255,0)) , var(--card);
+    border:1px solid var(--line); border-top:3px solid var(--ac,#d9b25a); border-radius:16px;
+    padding:14px; font-family:inherit; color:var(--txt); cursor:pointer; min-height:132px}
+  .subjcard:hover{border-color:var(--ac,#d9b25a)}
+  .subjcard .scicon{width:38px; height:38px; display:flex; align-items:center; justify-content:center;
+    border-radius:11px; background:rgba(255,255,255,.05); margin-bottom:6px}
+  .subjcard .scicon svg{width:24px; height:24px; stroke:var(--ac,#d9b25a); fill:none; stroke-width:1.7;
+    stroke-linecap:round; stroke-linejoin:round}
+  .subjcard .scname{font-size:16px; font-weight:800; color:var(--txt)}
+  .subjcard .scen{font-size:10.5px; color:var(--mut); letter-spacing:.6px; text-transform:uppercase}
+  .subjcard .scmeta{margin-top:auto; font-size:11.5px; color:var(--ac,#d9b25a); font-weight:700}
+  .homenote{font-size:11.5px; color:#5f6b78; margin-top:14px; line-height:1.8}
+  #bookview{padding:0}
+  .bookbar2{display:flex; align-items:center; gap:10px; padding:10px 12px; background:#141a21;
+    border-bottom:1px solid var(--line); font-size:12.5px}
+  .bookbar2 b{color:var(--gold); font-size:13px}
+  .bookbar2 a{margin-inline-start:auto; color:#8fc7ff; text-decoration:none; font-weight:700; font-size:12px}
+  #bookview-frame{width:100%; height:calc(100vh - 150px); border:0; background:#1b1b1b; display:block}
+  .bookempty{padding:40px 16px; text-align:center; color:var(--mut); font-size:14px}
   .ans .full.ar{display:none; direction:rtl; text-align:right; unicode-bidi:plaintext;
     color:#d3dde8; font-size:13px; line-height:1.85; margin-top:7px; padding:7px 10px;
     background:#10161c; border-inline-start:2px solid var(--gold); border-radius:6px}
@@ -407,40 +436,54 @@
     padding:6px 9px; background:#10161c; border-inline-start:2px solid var(--gold); border-radius:6px; font-size:12.5px}
 </style>
 </head>
-<body>
+<body class="home">
 <header>
-  <h1>VetBank <span>·</span> question bank</h1>
-  <div class="subh">Three subjects, one link · Anatomy, Histology and Chemistry</div>
-  <div class="stats">
-    <div>Total <b id="s-total">0</b></div>
-    <div>Done <b id="s-done">0</b></div>
-    <div class="ok">Correct <b id="s-right">0</b></div>
-    <div class="no">Wrong <b id="s-wrong">0</b></div>
-    <div>Left <b id="s-left">0</b></div>
+  <div class="brandrow">
+    <button id="btn-back" class="backbtn" type="button" hidden>→ المواد</button>
+    <h1>VetBank <span>·</span> <span id="subj-title">المواد</span></h1>
   </div>
-  <div class="tabs subjtabs">
-    <button class="subj on" data-subject="anat" type="button">Anatomy</button>
-    <button class="subj" data-subject="hist" type="button">Histology</button>
-    <button class="subj" data-subject="chem" type="button">Chemistry</button>
+  <div class="subh" id="subj-sub">اختار المادة اللي عايز تذاكرها</div>
+  <div id="subjectpage" hidden>
+    <div class="stats">
+      <div>Total <b id="s-total">0</b></div>
+      <div>Done <b id="s-done">0</b></div>
+      <div class="ok">Correct <b id="s-right">0</b></div>
+      <div class="no">Wrong <b id="s-wrong">0</b></div>
+      <div>Left <b id="s-left">0</b></div>
+    </div>
+    <div class="tabs" id="subjtabbar"></div>
+    <div class="tabs" id="tabs" hidden>
+      <button class="tab on" data-tab="0" type="button">bank</button>
+      <button class="tab" data-tab="1" type="button">years</button>
+    </div>
+    <div class="ctrls">
+      <button class="chip on" data-filter="all" type="button">All</button>
+      <button class="chip" data-filter="wrong" type="button">Wrong only</button>
+      <button class="chip" data-filter="unanswered" type="button">Not answered</button>
+      <select id="partsel"><option value="all">All parts</option></select>
+      <select id="topicsel"><option value="all">All topics</option></select>
+      <button class="chip" id="btn-exam" type="button">وضع الامتحان</button>
+      <button class="chip" id="btn-exam-year" type="button" style="display:none">امتحان السنة · 120 دقيقة</button>
+      <button class="chip" id="btn-weak" type="button" style="display:none">أضعف 5 أجزاء</button>
+      <button class="chip" id="btn-focus" type="button">تركز على إيه</button>
+      <button class="chip" id="btn-sync" type="button">Sync devices</button>
+      <button class="chip reset" id="btn-reset" type="button">Reset</button>
+    </div>
+    <div class="scopenote" id="scope-note"></div>
   </div>
-  <div class="tabs" id="tabs">
-    <button class="tab on" data-tab="0" type="button">أسئلة الملف</button>
-    <button class="tab" data-tab="1" type="button">أسئلة التدريب</button>
-  </div>
-  <div class="ctrls">
-    <button class="chip on" data-filter="all" type="button">All</button>
-    <button class="chip" data-filter="wrong" type="button">Wrong only</button>
-    <button class="chip" data-filter="unanswered" type="button">Not answered</button>
-    <select id="partsel"><option value="all">All parts</option></select>
-    <select id="topicsel"><option value="all">All topics</option></select>
-    <button class="chip" id="btn-sync" type="button">Sync devices</button>
-    <button class="chip" id="btn-exam" type="button">وضع الامتحان</button>
-    <button class="chip" id="btn-weak" type="button" style="display:none">أضعف 5 أجزاء</button>
-    <button class="chip" id="btn-focus" type="button">تركز على إيه</button>
-    <button class="chip reset" id="btn-reset" type="button">Reset</button>
-  </div>
-  <div class="scopenote" id="scope-note"></div>
 </header>
+<section id="home" hidden>
+  <div class="homegrid" id="homecards"></div>
+  <div class="homenote">كل مادة ليها تقدمها لوحدها على الجهاز ده. «Sync devices» بتنقل التقدم لجهاز تاني بلينك.</div>
+</section>
+<section id="bookview" hidden>
+  <div class="bookbar2">
+    <b id="bookview-title">كتاب المادة</b>
+    <a id="bookview-open" href="#" target="_blank" rel="noopener">فتح في تاب جديد</a>
+  </div>
+  <iframe id="bookview-frame" src="about:blank" title="كتاب المادة"></iframe>
+  <div class="bookempty" id="bookempty" hidden>مفيش كتاب للمادة دي لسه.</div>
+</section>
 <main id="list"></main>
 <div class="empty" id="empty">No questions in this filter.</div>
 <footer>
@@ -496,7 +539,7 @@
     <label class="exlab" for="ex-min">الوقت (دقايق)</label>
     <select id="ex-min" style="width:100%">
       <option value="5">5</option><option value="10">10</option><option value="15">15</option>
-      <option value="20" selected>20</option><option value="30">30</option><option value="45">45</option><option value="60">60</option>
+      <option value="20" selected>20</option><option value="30">30</option><option value="45">45</option><option value="60">60</option><option value="90">90</option><option value="120">120</option>
     </select>
     <div class="rmrow" style="margin-top:14px">
       <button class="rmbtn" id="ex-start" type="button">ابدأ الامتحان</button>
