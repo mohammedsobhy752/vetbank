@@ -180,7 +180,9 @@ function paintCard(d){
       b.classList.toggle("on", !!(r && r.p === Number(b.dataset.self)));
     });
   }
-  const showAr = (it.t === "F" || it.t === "E") ? answered : (answered && !right);
+  const showAr = it.t === "E" ? d.classList.contains("open")
+    : it.t === "F" ? answered
+    : (answered && !right);
   d.classList.toggle("ar-on", !!showAr && !!it.eAr);
 }
 function applyMarks(){
