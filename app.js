@@ -3,10 +3,11 @@
 const $ = s => document.querySelector(s);
 const DATA = window.DATA;
 const PAGE = 40;
-const TYPES = {T:"True/False", M:"Multiple choice", F:"Completion"};
+const TYPES = {T:"True/False", M:"Multiple choice", F:"Fill in the blank", E:"Essay"};
+const TMAP = {tf:"T", mcq:"M", essay:"E", fill:"F", T:"T", M:"M", F:"F", E:"E"};
 const LEC = {"1":"Lecture 1","2":"Lecture 2","3":"Lecture 3","4":"Lecture 4","5":"Lecture 5"};
-const SUBJECTS = [{id:"term",label:"Terminology"},{id:"chem",label:"Chemistry"}];
-let subject = "term";
+const SUBJECTS = [{id:"chem",label:"Chemistry"},{id:"anat",label:"Anatomy"}].filter(s => DATA[s.id]);
+let subject = SUBJECTS[0].id;
 let tab = 0;
 let filter = "all";
 let partFilter = "all";
@@ -18,6 +19,7 @@ function cur(){ return tabs()[tab]; }
 function stKey(sb,tb){ return "vb_" + sb + "_" + tb + "_v1"; }
 const state = {};
 SUBJECTS.forEach(sb => DATA[sb.id].tabs.forEach(t => {
+  t.items.forEach(it => { if (TMAP[it.t]) it.t = TMAP[it.t]; });
   const k = stKey(sb.id, t.id);
   try { state[k] = JSON.parse(localStorage.getItem(k) || "{}"); } catch(e){ state[k] = {}; }
 }));
@@ -44,6 +46,7 @@ function isRight(it){
     if (!isAnswered(it)) return false;
     return [it.a].concat(it.alt||[]).map(norm).indexOf(norm(r.v)) !== -1;
   }
+  if (it.t === "E") return r.p === 1;
   return r.p === it.c;
 }
 function partItems(pid){ return items().filter(it => it.p === pid); }
@@ -93,20 +96,27 @@ function partHead(pid){
 function card(it, num){
   const d = document.createElement("div");
   d.className = "q"; d.dataset.id = it.id;
+  const revLabel = it.t === "E" ? "Show model answer" : "Show answer";
   let body = '<div class="qhead"><span class="num">' + num + '</span>' +
     '<span class="badge ' + it.t + '">' + TYPES[it.t] + '</span>' +
     '<div class="qmain"><div class="qtxt">' + esc(it.q) + '</div>' +
     (it.t === "T" ? '<div class="tfrow"><button class="tf" type="button" data-v="0">True</button><button class="tf" type="button" data-v="1">False</button></div>'
-      : it.t === "M" ? '' : '<button class="reveal" type="button">Show answer</button>') +
+      : it.t === "M" ? '' : '<button class="reveal" type="button">' + revLabel + '</button>') +
     '</div></div>';
   if (it.exams) body += '<div class="examrow">' + esc(it.exams) + '</div>';
   if (it.sec && subject === "chem") body += '<div class="examrow">Section ' + esc(it.sec) + '</div>';
+  if (it.src && subject === "anat") body += '<div class="examrow">' + esc(it.src) + '</div>';
   if (it.t === "M") body += '<div class="optwrap"><div class="opts">' +
       it.opts.map((o,i) => '<button class="opt" type="button" data-i="' + i + '">' + esc(o) + '</button>').join("") + '</div></div>';
   if (it.t === "F") body += '<div class="optwrap"><input class="blankin" type="text" placeholder="type the answer" autocomplete="off" autocapitalize="off" spellcheck="false"></div>';
-  const answer = it.t === "F" ? esc(it.a) : esc(it.opts[it.c]);
-  body += '<div class="ans"><div class="lbl">Answer</div><div class="atxt">' + answer + '</div>' +
-    (it.e ? '<div class="full">' + esc(it.e) + '</div>' : '') + '</div>';
+  if (it.t === "E") body += '<div class="optwrap"><textarea class="myans" rows="3" placeholder="Write your answer, then show the model answer" autocomplete="off" spellcheck="false"></textarea></div>';
+  const answer = it.t === "M" ? esc(it.opts[it.c]) : esc(it.a);
+  body += '<div class="ans"><div class="lbl">' + (it.t === "E" ? "Model answer" : "Answer") + '</div><div class="atxt">' + answer + '</div>' +
+    (it.e ? '<div class="full">' + esc(it.e) + '</div>' : '') +
+    (it.eAr ? '<div class="full ar" dir="rtl" lang="ar">' + esc(it.eAr) + '</div>' : '') +
+    (it.t === "E" ? '<div class="marks"><button class="mk right" type="button" data-self="1">Got it right</button>' +
+      '<button class="mk wrong" type="button" data-self="0">Missed it</button></div>' : '') +
+    '</div>';
   d.innerHTML = body;
   return d;
 }
@@ -163,6 +173,15 @@ function paintCard(d){
     if (inp && document.activeElement !== inp) inp.value = (r && r.v) || "";
     if (inp){ inp.classList.toggle("good", answered && right); inp.classList.toggle("bad", answered && !right); }
   }
+  if (it.t === "E"){
+    const ta = d.querySelector(".myans");
+    if (ta && document.activeElement !== ta) ta.value = (r && r.v) || "";
+    d.querySelectorAll(".mk").forEach(b => {
+      b.classList.toggle("on", !!(r && r.p === Number(b.dataset.self)));
+    });
+  }
+  const showAr = (it.t === "F" || it.t === "E") ? answered : (answered && !right);
+  d.classList.toggle("ar-on", !!showAr && !!it.eAr);
 }
 function applyMarks(){
   document.querySelectorAll("#list .q").forEach(paintCard);
@@ -187,6 +206,16 @@ function answer(it, val){
   save();
   const d = document.querySelector('#list .q[data-id="' + it.id + '"]');
   if (d){ paintCard(d); d.classList.add("open"); }
+  paintStats(); rebuildHeads(); buildPartOptions();
+}
+function selfMark(it, val){
+  const r = S()[it.id] || {};
+  const d0 = document.querySelector('#list .q[data-id="' + it.id + '"]');
+  const ta = d0 ? d0.querySelector(".myans") : null;
+  if (ta && ta.value) r.v = ta.value;
+  r.p = val;
+  S()[it.id] = r; save();
+  if (d0){ d0.classList.add("open"); paintCard(d0); }
   paintStats(); rebuildHeads(); buildPartOptions();
 }
 function rerender(){ $("#list").innerHTML = ""; rendered = 0; buildScope(); buildPartOptions(); renderChunk(); }
@@ -217,13 +246,34 @@ document.addEventListener("click", e => {
   if (!it) return;
   const tf = e.target.closest(".tf"); if (tf){ answer(it, Number(tf.dataset.v)); return; }
   const opt = e.target.closest(".opt"); if (opt){ answer(it, Number(opt.dataset.i)); return; }
+  const mk = e.target.closest(".mk");
+  if (mk){ selfMark(it, Number(mk.dataset.self)); return; }
   const rv = e.target.closest(".reveal");
-  if (rv){ const open = q.classList.toggle("open"); rv.textContent = open ? "Hide answer" : "Show answer"; }
+  if (rv){
+    if (it.t === "E"){
+      const ta = q.querySelector(".myans");
+      const txt = ((ta && ta.value) || "").trim();
+      if (!txt && !q.classList.contains("open")){ toast("Write your answer first"); if (ta) ta.focus(); return; }
+      const rr = S()[it.id] || {}; rr.v = txt; S()[it.id] = rr; save();
+    }
+    const open = q.classList.toggle("open");
+    rv.textContent = open ? (it.t === "E" ? "Hide model answer" : "Hide answer") : (it.t === "E" ? "Show model answer" : "Show answer");
+    paintCard(q);
+  }
 });
 document.addEventListener("keydown", e => {
   if (e.key === "Enter" && e.target.classList && e.target.classList.contains("blankin")){
     const q = e.target.closest(".q"); const it = items().filter(x => x.id === q.dataset.id)[0];
     answer(it, e.target.value); e.target.blur();
+  }
+});
+document.addEventListener("input", e => {
+  if (e.target.classList && e.target.classList.contains("myans")){
+    const ta = e.target;
+    ta.style.height = "auto"; ta.style.height = Math.max(64, ta.scrollHeight) + "px";
+    const q = ta.closest(".q"); if (!q) return;
+    const it = items().filter(x => x.id === q.dataset.id)[0]; if (!it) return;
+    const rr = S()[it.id] || {}; rr.v = ta.value; S()[it.id] = rr; save();
   }
 });
 document.addEventListener("change", e => {

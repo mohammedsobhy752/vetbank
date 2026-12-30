@@ -300,12 +300,18 @@
   .subj.on{background:var(--gold); border-color:var(--gold); color:#14181d}
   .syncfield{width:100%;margin:6px 0 4px;padding:9px 10px;border-radius:9px;border:1px solid var(--line);background:#12171d;color:var(--txt);font-family:inherit;font-size:12px;direction:ltr}
   .subh{font-size:11.5px; color:var(--mut); margin:-2px 0 6px}
+  .ans .full.ar{display:none; direction:rtl; text-align:right; unicode-bidi:plaintext;
+    color:#d3dde8; font-size:13px; line-height:1.85; margin-top:7px; padding:7px 10px;
+    background:#10161c; border-inline-start:2px solid var(--gold); border-radius:6px}
+  .q.ar-on .ans .full.ar{display:block}
+  .q .myans{min-height:64px; resize:vertical; overflow:auto; line-height:1.65}
+  .badge.E{color:#ffc9a3; border-color:#4a3d1f; background:#221c10}
 </style>
 </head>
 <body>
 <header>
   <h1>VetBank <span>·</span> question bank</h1>
-  <div class="subh">Five lectures · Two subjects, one link · Terminology and Chemistry</div>
+  <div class="subh">Two subjects, one link · Chemistry and Anatomy</div>
   <div class="stats">
     <div>Total <b id="s-total">0</b></div>
     <div>Done <b id="s-done">0</b></div>
@@ -314,8 +320,8 @@
     <div>Left <b id="s-left">0</b></div>
   </div>
   <div class="tabs subjtabs">
-    <button class="subj on" data-subject="term" type="button">Terminology</button>
-    <button class="subj" data-subject="chem" type="button">Chemistry</button>
+    <button class="subj on" data-subject="chem" type="button">Chemistry</button>
+    <button class="subj" data-subject="anat" type="button">Anatomy</button>
   </div>
   <div class="tabs" id="tabs">
     <button class="tab on" data-tab="0" type="button">أسئلة الملف</button>
@@ -334,7 +340,7 @@
 <main id="list"></main>
 <div class="empty" id="empty">No questions in this filter.</div>
 <footer>
-  «أسئلة الملف» = كل أسئلة الملف زي ما هي (١٤١ سؤال) · «أسئلة التدريب» = أسئلة على المنهج جزء بجزء.<br>
+  «الكيمياء» = بنك أسئلة على شباتر العضوية والفيزيائية · «الأناتومي» = بنك أسئلة على جلسات المادة.<br>
   Press "Show answer" to see the answer and the explanation, and press it again to hide it.<br>
   Your marks and your answers are saved on this device. Tap «Sync devices» to carry them to another device.
 </footer>
