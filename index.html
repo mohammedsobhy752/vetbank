@@ -374,7 +374,9 @@
   body.home #list, body.home #empty, body.home footer{display:none}
   body.book #list, body.book #empty, body.book .ctrls, body.book .scopenote, body.book .stats, body.book footer{display:none}
   #home{padding:14px 12px 30px}
-  .homegrid{display:grid; grid-template-columns:1fr 1fr; gap:10px}
+  .homegrid{display:grid; grid-template-columns:repeat(auto-fit,minmax(220px,1fr)); gap:10px;
+    max-width:900px; margin:0 auto}
+  .homenote{max-width:900px; margin:14px auto 0}
   @media (max-width:520px){ .homegrid{grid-template-columns:1fr} }
   .subjcard{display:flex; flex-direction:column; align-items:flex-start; gap:2px; text-align:start;
     background:linear-gradient(160deg, rgba(255,255,255,.04), rgba(255,255,255,0)) , var(--card);
