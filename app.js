@@ -537,7 +537,9 @@ function saveUI(){
   try{
     localStorage.setItem(uiKey(), JSON.stringify({
       stab: stab, partFilter: partFilter, topicFilter: topicFilter, filter: filter,
-      scroll: Math.round(window.scrollY || 0), bk: (stab === "book" ? BK.page : null), t: Date.now()
+      scroll: Math.round(window.scrollY || 0),
+      bkPage: (stab === "book" ? BK.current : null),
+      bkScroll: (stab === "book" ? Math.round(BK.scroll || 0) : null), t: Date.now()
     }));
   }catch(e){}
 }
@@ -570,7 +572,10 @@ function restoreUI(){
   filter = (st.filter === "wrong" || st.filter === "unanswered") ? st.filter : "all";
   document.querySelectorAll(".chip[data-filter]").forEach(c => c.classList.toggle("on", c.dataset.filter === filter));
   const want = st.stab === "exams" || st.stab === "report" || st.stab === "book" ? st.stab : "train";
-  if (want === "book" && st.bk) BK.page = st.bk;
+  if (want === "book"){
+    if (st.bkPage) BK.current = st.bkPage;
+    if (st.bkScroll !== undefined && st.bkScroll !== null) BK.pendingScroll = st.bkScroll;
+  }
   if (want === "train"){ rerender(); }
   else setStab(want, true);
   restoreScroll(st.scroll || 0);
@@ -604,13 +609,13 @@ let bkResizeTimer = null;
 window.addEventListener("resize", () => {
   if (document.getElementById("bookview").hidden) return;
   clearTimeout(bkResizeTimer);
-  bkResizeTimer = setTimeout(() => bkRender(), 200);
+  bkResizeTimer = setTimeout(() => { const k = BK.current; bkBuild().then(() => bkGo(k, true)); }, 250);
 });
 function loadBookTab(){
   const pdf = subject === "anat" ? "anatomy-book.pdf" : null;
   const m = SUBJECT_META[subject] || {};
   document.getElementById("bookview-title").textContent = "كتاب " + (m.name || "المادة");
-  if (pdf){ bkLoad(pdf, BK.page || 1); setTimeout(() => bkRender(), 80); }
+  if (pdf){ bkLoad(pdf, BK.current || 1); }
   else { bkLoad(null); }
 }
 function setStab(st, keepFilters){
@@ -884,68 +889,134 @@ document.addEventListener("click", e => {
   copyText(text, () => toast("النص اتنسخ كمان — لو واتساب مفتحش الصقه"));
 });
 
-/* ---------- embedded book viewer ---------- */
-const BK = {doc: null, url: null, page: 1, zoom: 1, busy: false, total: 0};
+/* ---------- embedded book viewer: one long scroll, lazy pages ---------- */
+const BK = {doc: null, url: null, zoom: 1, total: 0, scale: 1, pageW: 0, pageH: 0,
+            io: null, current: 1, scroll: 0, pendingScroll: null};
 if (window.pdfjsLib) pdfjsLib.GlobalWorkerOptions.workerSrc = "pdf.worker.min.js";
+function bkBox(){ return document.getElementById("bk-pages"); }
+function bkPageEls(){ return [].slice.call(document.querySelectorAll("#bk-pages .bkpage")); }
+function bkPageEl(n){ return document.querySelector('#bk-pages .bkpage[data-page="' + n + '"]'); }
+
 async function bkLoad(url, page){
   const scroll = document.getElementById("bk-scroll");
   const empty = document.getElementById("bookempty");
   if (!url){ scroll.hidden = true; empty.hidden = false; return; }
   scroll.hidden = false; empty.hidden = true;
-  if (BK.url !== url){
-    BK.url = url; BK.doc = null; BK.page = 1;
-    try { BK.doc = await pdfjsLib.getDocument(url).promise; BK.total = BK.doc.numPages; }
+  if (BK.url === url && BK.doc){
+    await bkBuild();
+    bkGo(page || BK.current || 1, true);
+  } else {
+    BK.url = url; BK.doc = null; BK.total = 0;
+    try{ BK.doc = await pdfjsLib.getDocument(url).promise; BK.total = BK.doc.numPages; }
     catch(e){ empty.hidden = false; empty.textContent = "مقدرتش أحمّل الكتاب."; scroll.hidden = true; return; }
     document.getElementById("bk-total").textContent = "/ " + BK.total;
+    await bkBuild();
+    bkGo(page || 1, true);
   }
-  BK.page = Math.max(1, Math.min(page || 1, BK.total));
-  document.getElementById("bk-page").value = BK.page;
-  await bkRender();
+  if (BK.pendingScroll !== null){
+    const y = BK.pendingScroll;
+    BK.pendingScroll = null;
+    setTimeout(() => { scroll.scrollTop = y; }, 60);
+  }
 }
-async function bkRender(){
-  if (!BK.doc || BK.busy) return;
-  BK.busy = true;
-  try {
-    const page = await BK.doc.getPage(BK.page);
-    const wrap = document.getElementById("bk-scroll");
-    const base = page.getViewport({scale: 1});
-    const avail = Math.max(280, (wrap.clientWidth || 360) - 10);
-    const scale = (avail / base.width) * BK.zoom;
-    const vp = page.getViewport({scale: scale});
-    const canvas = document.getElementById("bk-canvas");
+
+async function bkBuild(){
+  if (!BK.doc) return;
+  const wrap = document.getElementById("bk-scroll");
+  const p1 = await BK.doc.getPage(1);
+  const base = p1.getViewport({scale: 1});
+  const avail = Math.max(280, (wrap.clientWidth || 360) - 14);
+  BK.scale = (avail / base.width) * BK.zoom;
+  BK.pageW = Math.floor(base.width * BK.scale);
+  BK.pageH = Math.floor(base.height * BK.scale);
+  const box = bkBox();
+  if (BK.io){ BK.io.disconnect(); BK.io = null; }
+  let h = "";
+  for (let i = 1; i <= BK.total; i++){
+    h += '<div class="bkpage" data-page="' + i + '" style="width:' + BK.pageW + 'px;height:' + BK.pageH + 'px">' +
+         '<canvas></canvas><div class="bktl"></div></div>';
+  }
+  box.innerHTML = h;
+  BK.io = new IntersectionObserver(entries => {
+    entries.forEach(en => {
+      if (!en.isIntersecting) return;
+      const n = Number(en.target.dataset.page);
+      bkEnsure(n); bkEnsure(n - 1); bkEnsure(n + 1);
+    });
+  }, {root: wrap, rootMargin: "150% 0px", threshold: 0});
+  bkPageEls().forEach(el => BK.io.observe(el));
+  bkEnsure(1);
+}
+
+function bkEnsure(n){
+  if (!BK.doc || n < 1 || n > BK.total) return;
+  const w = bkPageEl(n);
+  if (!w || w.dataset.done === "1" || w.dataset.busy === "1") return;
+  w.dataset.busy = "1";
+  BK.doc.getPage(n).then(async page => {
+    const vp = page.getViewport({scale: BK.scale});
+    const canvas = w.querySelector("canvas");
     const ratio = window.devicePixelRatio || 1;
     canvas.width = Math.floor(vp.width * ratio);
     canvas.height = Math.floor(vp.height * ratio);
     canvas.style.width = Math.floor(vp.width) + "px";
     canvas.style.height = Math.floor(vp.height) + "px";
-    const ctx = canvas.getContext("2d");
-    await page.render({canvasContext: ctx, viewport: vp,
+    await page.render({canvasContext: canvas.getContext("2d"), viewport: vp,
       transform: ratio !== 1 ? [ratio, 0, 0, ratio, 0, 0] : null}).promise;
-    await bkTextLayer(page, vp);
-    wrap.scrollTop = 0;
-  } catch(e){ /* ignore a cancelled render */ }
-  BK.busy = false;
+    if (Math.abs(w.offsetHeight - vp.height) > 2) w.style.height = Math.floor(vp.height) + "px";
+    const tl = w.querySelector(".bktl");
+    tl.style.width = Math.floor(vp.width) + "px";
+    tl.style.height = Math.floor(vp.height) + "px";
+    tl.style.setProperty("--scale-factor", vp.scale);
+    try{
+      const tc = await page.getTextContent();
+      const task = pdfjsLib.renderTextLayer({textContentSource: tc, container: tl, viewport: vp, textDivs: []});
+      if (task && task.promise) await task.promise;
+    }catch(e){ /* keep the page usable without a text layer */ }
+    w.dataset.done = "1";
+    delete w.dataset.busy;
+  }).catch(() => { delete w.dataset.busy; });
 }
-function bkGo(n){
+
+function bkGo(n, silent){
   if (!BK.doc) return;
-  const p = Math.max(1, Math.min(n, BK.total));
-  BK.page = p;
+  const p = Math.max(1, Math.min(Number(n) || 1, BK.total));
+  const el = bkPageEl(p);
+  const wrap = document.getElementById("bk-scroll");
+  if (el){
+    const top = el.getBoundingClientRect().top - wrap.getBoundingClientRect().top + wrap.scrollTop - 8;
+    wrap.scrollTop = Math.max(0, top);
+    bkEnsure(p); bkEnsure(p - 1); bkEnsure(p + 1);
+  }
+  BK.current = p;
   document.getElementById("bk-page").value = p;
-  bkRender();
+  if (!silent) saveUISoon();
 }
-async function bkTextLayer(page, vp){
-  const tl = document.getElementById("bk-textlayer");
-  if (!tl || !window.pdfjsLib) return;
-  tl.innerHTML = "";
-  tl.style.width = Math.floor(vp.width) + "px";
-  tl.style.height = Math.floor(vp.height) + "px";
-  tl.style.setProperty("--scale-factor", vp.scale);
-  try{
-    const tc = await page.getTextContent();
-    const task = pdfjsLib.renderTextLayer({textContentSource: tc, container: tl, viewport: vp, textDivs: []});
-    if (task && task.promise) await task.promise;
-  }catch(e){ /* text layer is a bonus: keep the page usable without it */ }
+
+function bkTrack(){
+  const wrap = document.getElementById("bk-scroll");
+  if (!BK.doc || !wrap || wrap.hidden) return;
+  const wr = wrap.getBoundingClientRect();
+  let best = BK.current, bestD = Infinity;
+  bkPageEls().forEach(el => {
+    const r = el.getBoundingClientRect();
+    if (r.bottom < wr.top + 4) return;
+    const d = Math.abs(r.top - wr.top);
+    if (d < bestD){ bestD = d; best = Number(el.dataset.page); }
+  });
+  if (best !== BK.current){
+    BK.current = best;
+    document.getElementById("bk-page").value = best;
+  }
+  BK.scroll = Math.round(wrap.scrollTop);
+  saveUISoon();
 }
+function bkZoom(d){
+  BK.zoom = Math.max(1, Math.min(3, BK.zoom + d));
+  const keep = BK.current;
+  bkBuild().then(() => bkGo(keep, true));
+}
+document.getElementById("bk-scroll").addEventListener("scroll", bkTrack, {passive: true});
 
 /* ---------- select a word in the book: pronounce + translate ---------- */
 const SELP = {txt: ""};
@@ -1018,7 +1089,7 @@ function showSelPop(raw, rect){
   });
 }
 document.addEventListener("selectionchange", () => {
-  const tl = document.getElementById("bk-textlayer");
+  const tl = document.getElementById("bk-pages");
   const sel = window.getSelection();
   if (!tl || !sel || !sel.rangeCount || sel.isCollapsed){ hideSelPop(); return; }
   const node = sel.anchorNode;
@@ -1034,7 +1105,7 @@ document.addEventListener("click", e => {
   const p = document.getElementById("selpop");
   if (!p || p.hidden) return;
   if (p.contains(e.target)) return;
-  const tl = document.getElementById("bk-textlayer");
+  const tl = document.getElementById("bk-pages");
   if (tl && tl.contains(e.target)) return;
   hideSelPop();
 }, true);
@@ -1046,11 +1117,11 @@ document.getElementById("bk-scroll").addEventListener("scroll", hideSelPop, {pas
 if ("speechSynthesis" in window) setTimeout(() => { try{ speechSynthesis.getVoices(); }catch(e){} }, 800);
 
 document.getElementById("bk-close").addEventListener("click", () => setStab("train"));
-document.getElementById("bk-prev").addEventListener("click", () => bkGo(BK.page - 1));
-document.getElementById("bk-next").addEventListener("click", () => bkGo(BK.page + 1));
+document.getElementById("bk-prev").addEventListener("click", () => bkGo(BK.current - 1));
+document.getElementById("bk-next").addEventListener("click", () => bkGo(BK.current + 1));
 document.getElementById("bk-page").addEventListener("change", e => bkGo(parseInt(e.target.value, 10) || 1));
-document.getElementById("bk-zin").addEventListener("click", () => { BK.zoom = Math.min(3, BK.zoom + 0.25); bkRender(); });
-document.getElementById("bk-zout").addEventListener("click", () => { BK.zoom = Math.max(1, BK.zoom - 0.25); bkRender(); });
+document.getElementById("bk-zin").addEventListener("click", () => bkZoom(0.25));
+document.getElementById("bk-zout").addEventListener("click", () => bkZoom(-0.25));
 document.addEventListener("click", e => {
   const b = e.target.closest("[data-book]");
   if (!b) return;
