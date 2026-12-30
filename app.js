@@ -6,7 +6,7 @@ const PAGE = 40;
 const TYPES = {T:"True/False", M:"Multiple choice", F:"Fill in the blank", E:"Essay"};
 const TMAP = {tf:"T", mcq:"M", essay:"E", fill:"F", T:"T", M:"M", F:"F", E:"E"};
 const LEC = {"1":"Lecture 1","2":"Lecture 2","3":"Lecture 3","4":"Lecture 4","5":"Lecture 5"};
-const SUBJECTS = [{id:"chem",label:"Chemistry"},{id:"anat",label:"Anatomy"}].filter(s => DATA[s.id]);
+const SUBJECTS = [{id:"anat",label:"Anatomy"},{id:"hist",label:"Histology"},{id:"chem",label:"Chemistry"}].filter(s => DATA[s.id]);
 let subject = SUBJECTS[0].id;
 let tab = 0;
 let filter = "all";
@@ -134,7 +134,9 @@ function renderChunk(){
   const old = document.getElementById("more"); if (old) old.remove();
   list.appendChild(frag);
   applyMarks();
-  $("#empty").style.display = scope.length ? "none" : "block";
+  const emptyEl = $("#empty");
+  emptyEl.style.display = scope.length ? "none" : "block";
+  emptyEl.textContent = items().length === 0 ? "لم يتم وضع أسئلة حتى الآن" : "No questions in this filter.";
   if (rendered < scope.length){
     const b = document.createElement("button");
     b.className = "more"; b.id = "more"; b.type = "button";
