@@ -921,6 +921,7 @@ async function bkRender(){
     const ctx = canvas.getContext("2d");
     await page.render({canvasContext: ctx, viewport: vp,
       transform: ratio !== 1 ? [ratio, 0, 0, ratio, 0, 0] : null}).promise;
+    await bkTextLayer(page, vp);
     wrap.scrollTop = 0;
   } catch(e){ /* ignore a cancelled render */ }
   BK.busy = false;
@@ -932,6 +933,118 @@ function bkGo(n){
   document.getElementById("bk-page").value = p;
   bkRender();
 }
+async function bkTextLayer(page, vp){
+  const tl = document.getElementById("bk-textlayer");
+  if (!tl || !window.pdfjsLib) return;
+  tl.innerHTML = "";
+  tl.style.width = Math.floor(vp.width) + "px";
+  tl.style.height = Math.floor(vp.height) + "px";
+  tl.style.setProperty("--scale-factor", vp.scale);
+  try{
+    const tc = await page.getTextContent();
+    const task = pdfjsLib.renderTextLayer({textContentSource: tc, container: tl, viewport: vp, textDivs: []});
+    if (task && task.promise) await task.promise;
+  }catch(e){ /* text layer is a bonus: keep the page usable without it */ }
+}
+
+/* ---------- select a word in the book: pronounce + translate ---------- */
+const SELP = {txt: ""};
+let glossaryCache = null;
+function hideSelPop(){ const p = document.getElementById("selpop"); if (p) p.hidden = true; }
+function normSel(s){ return String(s || "").toLowerCase().replace(/[^a-z\s'\-]/g, " ").replace(/\s+/g, " ").trim(); }
+function pickWords(s, max){
+  const w = normSel(s).split(" ").filter(Boolean);
+  return w.slice(0, max).join(" ");
+}
+async function glossary(){
+  if (glossaryCache) return glossaryCache;
+  try{
+    const r = await fetch("glossary.json", {cache: "force-cache"});
+    glossaryCache = await r.json();
+  }catch(e){ glossaryCache = {}; }
+  return glossaryCache;
+}
+async function translateWord(w){
+  const g = await glossary();
+  if (g && g[w]) return g[w];
+  let cache = {};
+  try{ cache = JSON.parse(localStorage.getItem("vb_tr") || "{}"); }catch(e){ cache = {}; }
+  if (cache[w]) return cache[w];
+  try{
+    const r = await fetch("https://api.mymemory.translated.net/get?q=" + encodeURIComponent(w) + "&langpair=en|ar");
+    const j = await r.json();
+    let t = j && j.responseData ? String(j.responseData.translatedText || "") : "";
+    if (t && !/MYMEMORY WARNING|QUERY LENGTH|INVALID/i.test(t)){
+      t = t.trim();
+      if (Object.keys(cache).length > 400) cache = {};
+      cache[w] = t;
+      try{ localStorage.setItem("vb_tr", JSON.stringify(cache)); }catch(e){}
+      return t;
+    }
+  }catch(e){ /* offline: just show the word and the speak button */ }
+  return "";
+}
+function speakEn(text){
+  if (!("speechSynthesis" in window)){ toast("الصوت الإنجليزي مش متاح على الجهاز"); return; }
+  const voices = speechSynthesis.getVoices() || [];
+  const en = voices.filter(v => /^en/i.test(v.lang));
+  if (voices.length && !en.length){ toast("الصوت الإنجليزي مش متاح على الجهاز"); return; }
+  try{
+    const u = new SpeechSynthesisUtterance(text);
+    u.lang = "en-US";
+    u.rate = 0.9;
+    if (en.length) u.voice = en[0];
+    speechSynthesis.cancel();
+    speechSynthesis.speak(u);
+  }catch(e){ toast("الصوت الإنجليزي مش متاح على الجهاز"); }
+}
+function showSelPop(raw, rect){
+  const pop = document.getElementById("selpop");
+  const word = pickWords(raw, 3);
+  if (!word){ hideSelPop(); return; }
+  SELP.txt = word;
+  document.getElementById("sp-word").textContent = raw.trim().replace(/\s+/g, " ").slice(0, 70);
+  const ar = document.getElementById("sp-ar");
+  ar.hidden = true; ar.textContent = "";
+  pop.hidden = false;
+  const w = pop.offsetWidth || 200, h = pop.offsetHeight || 80;
+  let left = Math.min(window.innerWidth - w - 8, Math.max(8, rect.left + rect.width / 2 - w / 2));
+  let top = rect.top - h - 10;
+  if (top < 8) top = Math.min(window.innerHeight - h - 8, rect.bottom + 10);
+  pop.style.left = Math.round(left) + "px";
+  pop.style.top = Math.round(top) + "px";
+  translateWord(word).then(t => {
+    if (SELP.txt === word && t){ ar.textContent = t; ar.hidden = false; }
+  });
+}
+document.addEventListener("selectionchange", () => {
+  const tl = document.getElementById("bk-textlayer");
+  const sel = window.getSelection();
+  if (!tl || !sel || !sel.rangeCount || sel.isCollapsed){ hideSelPop(); return; }
+  const node = sel.anchorNode;
+  if (!node || !tl.contains(node)){ hideSelPop(); return; }
+  const txt = String(sel).trim();
+  if (!txt){ hideSelPop(); return; }
+  let r;
+  try{ r = sel.getRangeAt(0).getBoundingClientRect(); }catch(e){ hideSelPop(); return; }
+  if (!r || (!r.width && !r.height)){ hideSelPop(); return; }
+  showSelPop(txt, r);
+});
+document.addEventListener("click", e => {
+  const p = document.getElementById("selpop");
+  if (!p || p.hidden) return;
+  if (p.contains(e.target)) return;
+  const tl = document.getElementById("bk-textlayer");
+  if (tl && tl.contains(e.target)) return;
+  hideSelPop();
+}, true);
+document.getElementById("sp-say").addEventListener("click", e => {
+  e.preventDefault(); e.stopPropagation();
+  if (SELP.txt) speakEn(SELP.txt);
+});
+document.getElementById("bk-scroll").addEventListener("scroll", hideSelPop, {passive: true});
+if ("speechSynthesis" in window) setTimeout(() => { try{ speechSynthesis.getVoices(); }catch(e){} }, 800);
+
 document.getElementById("bk-close").addEventListener("click", () => setStab("train"));
 document.getElementById("bk-prev").addEventListener("click", () => bkGo(BK.page - 1));
 document.getElementById("bk-next").addEventListener("click", () => bkGo(BK.page + 1));

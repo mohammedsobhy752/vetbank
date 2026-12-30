@@ -309,6 +309,17 @@
   #aud-x{background:none; border:1px solid var(--line); color:var(--mut); border-radius:8px;
     width:30px; height:30px; cursor:pointer; flex:0 0 auto}
   #aud-x:hover{border-color:var(--red); color:var(--red)}
+  #bk-pagewrap{position:relative; display:inline-block}
+  #bk-textlayer{position:absolute; inset:0; overflow:hidden; line-height:1; text-align:initial; opacity:1}
+  #bk-textlayer span{color:transparent; position:absolute; white-space:pre; cursor:text; transform-origin:0% 0%}
+  #bk-textlayer span::selection{background:rgba(217,178,90,.45); color:transparent}
+  #selpop{position:fixed; z-index:95; background:#161d25; border:1px solid var(--gold); border-radius:12px;
+    padding:9px 11px; box-shadow:0 10px 26px rgba(0,0,0,.55); max-width:280px}
+  #selpop[hidden]{display:none}
+  #selpop .spword{font-size:13px; font-weight:700; color:var(--txt); margin-bottom:7px; direction:ltr; text-align:left}
+  #selpop .spsay{background:var(--gold); color:#1a1205; border:none; border-radius:8px; padding:5px 11px;
+    font:inherit; font-size:12.5px; font-weight:700; cursor:pointer}
+  #selpop .spar{font-size:13.5px; color:#8fe0b8; margin-top:7px; direction:rtl; text-align:right}
   .segrow{display:flex; gap:8px; margin-top:6px}
   .seg{flex:1; padding:9px 10px; border-radius:10px; border:1px solid var(--line); background:#131920; color:#cfe0ef; font:inherit; font-size:13px; cursor:pointer}
   .seg.on{background:var(--gold); color:#1a1205; border-color:var(--gold); font-weight:700}
@@ -541,7 +552,7 @@
     <button id="bk-close" class="bkclose" type="button">✕ قفل الكتاب</button>
   </div>
   <div id="audrow" hidden></div>
-  <div id="bk-scroll"><canvas id="bk-canvas"></canvas></div>
+  <div id="bk-scroll"><div id="bk-pagewrap"><canvas id="bk-canvas"></canvas><div id="bk-textlayer"></div></div></div>
   <div class="bookempty" id="bookempty" hidden>مفيش كتاب للمادة دي لسه.</div>
 </section>
 <main id="list"></main>
@@ -651,6 +662,11 @@
   </div>
   <div class="atime" id="aud-time">0:00</div>
   <button id="aud-x" type="button" aria-label="قفل المشغل">✕</button>
+</div>
+<div id="selpop" hidden>
+  <div class="spword" id="sp-word"></div>
+  <button class="spsay" id="sp-say" type="button">🔊 انطقها</button>
+  <div class="spar" id="sp-ar" hidden></div>
 </div>
 <div class="toast" id="toast"></div>
 <script src="pdf.min.js"></script>
