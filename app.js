@@ -407,6 +407,20 @@ $("#rm-no").addEventListener("click", () => { $("#resetmodal").hidden = true; })
 $("#rm-cancel1").addEventListener("click", () => { $("#resetmodal").hidden = true; });
 
 /* ---------- sync ---------- */
+const RESET_IDS = window.TF_RESET || [];
+const RESET_FLAG = "vb_migr_tf_false_v1";
+function migrateResetIds(){
+  try { if (localStorage.getItem(RESET_FLAG)) return; } catch(e){ return; }
+  if (!RESET_IDS.length){ try { localStorage.setItem(RESET_FLAG, "1"); } catch(e){} return; }
+  let n = 0;
+  allKeys().forEach(k => {
+    const rec = state[k]; if (!rec) return;
+    RESET_IDS.forEach(id => { if (Object.prototype.hasOwnProperty.call(rec, id)){ delete rec[id]; n++; } });
+  });
+  persistAll();
+  try { localStorage.setItem(RESET_FLAG, "1"); } catch(e){}
+  if (n) setTimeout(() => toast("اتشال " + n + " إجابة على أسئلة اتغيّر نصها"), 900);
+}
 function b64e(str){ return btoa(unescape(encodeURIComponent(str))).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/,""); }
 function b64d(str){ return decodeURIComponent(escape(atob(str.replace(/-/g,"+").replace(/_/g,"/")))); }
 function allKeys(){ const k=[]; SUBJECTS.forEach(sb => DATA[sb.id].tabs.forEach(t => k.push(stKey(sb.id,t.id)))); return k; }
@@ -435,6 +449,7 @@ function decodeProgress(code){
     list.split(",").forEach(pair => {
       const eq=pair.indexOf("="); if (eq<1) return;
       const id=pair.slice(0,eq), v=pair.slice(eq+1); if (!v) return;
+      if (RESET_IDS.indexOf(id) !== -1) return;
       if (v.charAt(0)==="s") state[key][id]={v:decodeURIComponent(v.slice(1))}; else state[key][id]={p:Number(v)};
       n++;
     });
@@ -611,6 +626,7 @@ function finishExam(){
 }
 
 /* boot */
+migrateResetIds();
 renderSubjectChips();
 buildScope(); buildPartOptions(); renderChunk();
 })();
