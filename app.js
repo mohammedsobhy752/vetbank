@@ -1405,7 +1405,7 @@ function audPaint(){
   if (!audTopic){
     if (stab === "book" && curT){
       bar.hidden = false;
-      ttlEl.textContent = groupLabel(audCurGroup) + " · " + curName;
+      ttlEl.textContent = groupLabel(audCurGroup) + " · " + "\u2066" + curName + "\u2069";
       playBtn.textContent = "▶";
       playBtn.style.display = AUDIO[curT.session] ? "" : "none";
       document.getElementById("aud-fill").style.width = "0%";
@@ -1421,9 +1421,10 @@ function audPaint(){
   const el = audEl();
   bar.hidden = false;
   const playingSame = !!(curT && audTopic === curT.id);
+  const iso = s => "\u2066" + s + "\u2069";
   document.getElementById("aud-ttl").textContent = (stab === "book" && curT)
-    ? (groupLabel(audCurGroup) + " · " + (playingSame ? "بيشغّل الشرح" : "بيشغّل: " + (audLabel || "")))
-    : (audLabel || "شرح");
+    ? (groupLabel(audCurGroup) + " · " + (playingSame ? "بيشغّل الشرح" : "بيشغّل: " + iso(audLabel || "")))
+    : iso(audLabel || "شرح");
   document.getElementById("aud-play").textContent = el.paused ? "▶" : "⏸";
   const total = audTotal();
   const done = Math.min(total, Math.max(0, (el.currentTime || 0) - audStart));
