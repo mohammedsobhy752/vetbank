@@ -981,11 +981,24 @@ function bkEnsure(n){
     const tl = w.querySelector(".bktl");
     tl.style.width = Math.floor(vp.width) + "px";
     tl.style.height = Math.floor(vp.height) + "px";
-    tl.style.setProperty("--scale-factor", vp.scale);
     try{
       const tc = await page.getTextContent();
-      const task = pdfjsLib.renderTextLayer({textContentSource: tc, container: tl, viewport: vp, textDivs: []});
-      if (task && task.promise) await task.promise;
+      const frag = document.createDocumentFragment();
+      tc.items.forEach(item => {
+        const str = item.str;
+        if (!str || !str.trim()) return;
+        const tr = pdfjsLib.Util.transform(vp.transform, item.transform);
+        const fh = Math.hypot(tr[2], tr[3]) || 10;
+        const sp = document.createElement("span");
+        sp.textContent = str;
+        sp.style.left = tr[4].toFixed(2) + "px";
+        sp.style.top = (tr[5] - fh).toFixed(2) + "px";
+        sp.style.fontSize = fh.toFixed(2) + "px";
+        sp.style.fontFamily = "sans-serif";
+        sp.style.width = "auto";
+        frag.appendChild(sp);
+      });
+      tl.appendChild(frag);
     }catch(e){ /* keep the page usable without a text layer */ }
     w.dataset.done = "1";
     delete w.dataset.busy;
@@ -1049,6 +1062,61 @@ const SELP = {txt: ""};
 let glossaryCache = null;
 function hideSelPop(){ const p = document.getElementById("selpop"); if (p) p.hidden = true; }
 function normSel(s){ return String(s || "").toLowerCase().replace(/[^a-z\s'\-]/g, " ").replace(/\s+/g, " ").trim(); }
+function cleanSel(s){ return String(s || "").replace(/\s+/g, " ").replace(/^[^A-Za-z]+|[^A-Za-z.?!]+$/g, "").trim(); }
+function mmCache(){ try{ return JSON.parse(localStorage.getItem("vb_tr") || "{}"); }catch(e){ return {}; } }
+function mmSave(k, v){
+  try{
+    let c = mmCache();
+    if (Object.keys(c).length > 400) c = {};
+    c[k] = v;
+    localStorage.setItem("vb_tr", JSON.stringify(c));
+  }catch(e){}
+}
+async function mmTranslate(text){
+  const key = text.slice(0, 300);
+  const c = mmCache();
+  if (c[key]) return c[key];
+  try{
+    const r = await fetch("https://api.mymemory.translated.net/get?q=" + encodeURIComponent(text) + "&langpair=en|ar");
+    const j = await r.json();
+    let t = j && j.responseData ? String(j.responseData.translatedText || "") : "";
+    if (!t || /MYMEMORY WARNING|QUERY LENGTH|INVALID|PLEASE SELECT/i.test(t)) return "";
+    t = t.trim();
+    mmSave(key, t);
+    return t;
+  }catch(e){ return ""; }
+}
+function splitForApi(text, max){
+  const words = text.split(" ");
+  const out = [];
+  let cur = "";
+  words.forEach(w => {
+    if ((cur + " " + w).trim().length > max){ if (cur) out.push(cur.trim()); cur = w; }
+    else cur = (cur ? cur + " " : "") + w;
+  });
+  if (cur.trim()) out.push(cur.trim());
+  return out;
+}
+async function translateSelection(raw){
+  const clean = cleanSel(raw);
+  if (!clean) return "";
+  const words = clean.split(" ").filter(Boolean);
+  if (words.length <= 3){
+    const key = normSel(clean);
+    if (key){
+      const g = await glossary();
+      if (g && g[key]) return g[key];
+    }
+  }
+  const parts = splitForApi(clean, 480);
+  const out = [];
+  for (let i = 0; i < parts.length; i++){
+    const t = await mmTranslate(parts[i]);
+    if (t) out.push(t);
+    if (i >= 5) break;
+  }
+  return out.join(" ");
+}
 function pickWords(s, max){
   const w = normSel(s).split(" ").filter(Boolean);
   return w.slice(0, max).join(" ");
@@ -1097,10 +1165,11 @@ function speakEn(text){
 }
 function showSelPop(raw, rect){
   const pop = document.getElementById("selpop");
-  const word = pickWords(raw, 3);
-  if (!word){ hideSelPop(); return; }
-  SELP.txt = word;
-  document.getElementById("sp-word").textContent = raw.trim().replace(/\s+/g, " ").slice(0, 70);
+  const full = String(raw || "").replace(/\s+/g, " ").trim();
+  if (!full){ hideSelPop(); return; }
+  SELP.txt = full.slice(0, 400);
+  SELP.key = full;
+  document.getElementById("sp-word").textContent = full.slice(0, 220) + (full.length > 220 ? "…" : "");
   const ar = document.getElementById("sp-ar");
   ar.hidden = true; ar.textContent = "";
   pop.hidden = false;
@@ -1110,8 +1179,8 @@ function showSelPop(raw, rect){
   if (top < 8) top = Math.min(window.innerHeight - h - 8, rect.bottom + 10);
   pop.style.left = Math.round(left) + "px";
   pop.style.top = Math.round(top) + "px";
-  translateWord(word).then(t => {
-    if (SELP.txt === word && t){ ar.textContent = t; ar.hidden = false; }
+  translateSelection(full).then(t => {
+    if (SELP.key === full && t){ ar.textContent = t; ar.hidden = false; }
   });
 }
 document.addEventListener("selectionchange", () => {
