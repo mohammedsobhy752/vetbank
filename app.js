@@ -498,6 +498,7 @@ function subjectTabList(){
   const out = [{id: "train", label: "التدريب"}];
   if (DATA[subject].tabs[1]) out.push({id: "exams", label: "الامتحانات"});
   out.push({id: "report", label: "تقريري"});
+  out.push({id: "story", label: "حكاية السيشن"});
   out.push({id: "book", label: "كتاب المادة"});
   return out;
 }
@@ -571,7 +572,7 @@ function restoreUI(){
   if (st.topicFilter && st.topicFilter !== "all" && topics().some(x => x.id === st.topicFilter)) topicFilter = st.topicFilter;
   filter = (st.filter === "wrong" || st.filter === "unanswered") ? st.filter : "all";
   document.querySelectorAll(".chip[data-filter]").forEach(c => c.classList.toggle("on", c.dataset.filter === filter));
-  const want = st.stab === "exams" || st.stab === "report" || st.stab === "book" ? st.stab : "train";
+  const want = st.stab === "exams" || st.stab === "report" || st.stab === "book" || st.stab === "story" ? st.stab : "train";
   if (want === "book"){
     if (st.bkPage) BK.current = st.bkPage;
     if (st.bkScroll !== undefined && st.bkScroll !== null) BK.pendingScroll = st.bkScroll;
@@ -628,9 +629,14 @@ function setStab(st, keepFilters){
   else if (st === "exams") tab = 1;
   renderSubjectTabs();
   const isBook = st === "book";
+  const isStory = st === "story";
   document.getElementById("bookview").hidden = !isBook;
+  const sv = document.getElementById("storyview");
+  if (sv) sv.hidden = !isStory;
   document.body.classList.toggle("book", isBook);
   document.body.classList.toggle("report", st === "report");
+  document.body.classList.toggle("story", isStory);
+  if (isStory){ renderStory(); saveUISoon(); return; }
   document.getElementById("btn-exam-year").style.display = st === "exams" ? "" : "none";
   if (isBook){
     renderAudRow(); loadBookTab(); saveUISoon();
@@ -1532,6 +1538,71 @@ function renderAudRow(){
     tps.map(t => '<button class="audchip' + (t.id === audCurGroup ? " on" : "") + '" type="button" data-aud="' + t.id + '">مجموعة ' + pad2(t.order) + ' · ▶</button>').join("");
   const sel = document.getElementById("aud-ses");
   if (sel) sel.addEventListener("change", e => { audSes = e.target.value; renderAudRow(); });
+}
+
+/* ---------- session story ---------- */
+let STORIES = null;
+let storyPick = null;
+async function loadStories(){
+  if (STORIES) return STORIES;
+  try{
+    const r = await fetch("/data/session-stories.json", {cache: "no-cache"});
+    if (!r.ok) throw new Error("no file");
+    const j = await r.json();
+    STORIES = Array.isArray(j) ? j : [];
+  }catch(e){ STORIES = []; }
+  return STORIES;
+}
+function storySessions(){
+  const seen = [];
+  topics().forEach(t => { if (t.session && seen.indexOf(t.session) < 0) seen.push(t.session); });
+  if (!seen.length){
+    const tb = DATA[subject] && DATA[subject].tabs && DATA[subject].tabs[0];
+    (tb && tb.parts ? tb.parts : []).forEach(p => { if (p.id && seen.indexOf(p.id) < 0) seen.push(p.id); });
+  }
+  return seen.sort((a, b) => Number(String(a).replace(/\D/g, "")) - Number(String(b).replace(/\D/g, "")));
+}
+function speakAr(text){
+  if (!("speechSynthesis" in window)){ toast("الصوت مش متاح على الجهاز"); return; }
+  const vs = speechSynthesis.getVoices() || [];
+  const ar = vs.filter(v => /^ar/i.test(v.lang));
+  if (vs.length && !ar.length){ toast("الصوت العربي مش متاح على الجهاز"); return; }
+  try{
+    const u = new SpeechSynthesisUtterance(String(text).slice(0, 4000));
+    u.lang = ar.length ? ar[0].lang : "ar-EG";
+    u.rate = 0.9; u.pitch = 1;
+    if (ar.length) u.voice = ar[0];
+    speechSynthesis.cancel();
+    speechSynthesis.speak(u);
+  }catch(e){ toast("الصوت مش متاح على الجهاز"); }
+}
+async function renderStory(){
+  const body = document.getElementById("storybody");
+  const sel = document.getElementById("story-ses");
+  const say = document.getElementById("story-say");
+  if (!body || !sel) return;
+  const sessions = storySessions();
+  if (!storyPick || sessions.indexOf(storyPick) < 0) storyPick = sessions[0] || null;
+  sel.innerHTML = sessions.map(x => '<option value="' + x + '"' + (x === storyPick ? " selected" : "") + '>Session ' + String(x).replace(/^s/i, "") + '</option>').join("");
+  if (!sel._bound){
+    sel._bound = true;
+    sel.addEventListener("change", e => { storyPick = e.target.value; renderStory(); });
+  }
+  body.innerHTML = '<div class="storywait">… بجيب الحكاية</div>';
+  const list = await loadStories();
+  const item = list.filter(x => x && String(x.session) === String(storyPick))[0];
+  if (!item || !item.story){
+    body.innerHTML = '<div class="storyempty">الحكاية جاية</div>';
+    if (say) say.disabled = true;
+    return;
+  }
+  const paras = String(item.story).split(/\n\s*\n/).map(t => t.trim()).filter(Boolean);
+  body.innerHTML = '<div class="storytitle">' + esc(item.title || ("Session " + String(storyPick).replace(/^s/i, ""))) + '</div>' +
+    '<div class="storytxt">' + paras.map(t => '<p>' + esc(t) + '</p>').join("") + '</div>';
+  if (say){
+    say.disabled = false;
+    say.onclick = () => speakAr((item.title ? item.title + ". " : "") + paras.join(" "));
+  }
 }
 
 /* ---------- drill setup ---------- */
