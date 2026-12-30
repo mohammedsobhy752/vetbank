@@ -232,7 +232,43 @@ function answer(it, val){
   const d = document.querySelector('#list .q[data-id="' + it.id + '"]');
   if (d){ paintCard(d); d.classList.add("open"); }
   paintStats(); rebuildHeads(); buildPartOptions();
-  if (!matchesFilter(it)) dropFromList(it);
+  afterAnswer(it);
+}
+const pendingDrop = new Set();
+let dropObserver = null;
+function deferDrop(it){
+  const d = document.querySelector('#list .q[data-id="' + it.id + '"]');
+  if (!d || pendingDrop.has(it.id)) return;
+  pendingDrop.add(it.id);
+  if (!dropObserver){
+    dropObserver = new IntersectionObserver(entries => {
+      entries.forEach(en => {
+        const id = en.target.dataset.id;
+        if (!pendingDrop.has(id)) return;
+        if (en.isIntersecting){ en.target._wasIn = true; return; }
+        if (en.target._wasIn){
+          pendingDrop.delete(id);
+          dropFromList(items().filter(x => x.id === id)[0] || {id: id});
+        }
+      });
+    }, {threshold: 0});
+  }
+  d._wasIn = false;
+  dropObserver.observe(d);
+}
+function flushPendingDrop(exceptId){
+  if (!pendingDrop.size) return;
+  [...pendingDrop].forEach(id => {
+    if (id === exceptId) return;
+    pendingDrop.delete(id);
+    dropFromList(items().filter(x => x.id === id)[0] || {id: id});
+  });
+}
+function afterAnswer(it){
+  flushPendingDrop(it.id);
+  if (matchesFilter(it)) return;
+  if (filter === "unanswered") deferDrop(it);
+  else dropFromList(it);
 }
 function dropFromList(it){
   const d = document.querySelector('#list .q[data-id="' + it.id + '"]');
@@ -270,9 +306,9 @@ function selfMark(it, val){
   S()[it.id] = r; save();
   if (d0){ d0.classList.add("open"); paintCard(d0); }
   paintStats(); rebuildHeads(); buildPartOptions();
-  if (!matchesFilter(it)) dropFromList(it);
+  afterAnswer(it);
 }
-function rerender(){ $("#list").innerHTML = ""; rendered = 0; buildScope(); buildPartOptions(); renderChunk(); }
+function rerender(){ pendingDrop.clear(); $("#list").innerHTML = ""; rendered = 0; buildScope(); buildPartOptions(); renderChunk(); }
 function toast(m){ const t = $("#toast"); t.textContent = m; t.classList.add("show"); clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove("show"), 1600); }
 
 function renderSubjectChips(){
