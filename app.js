@@ -234,6 +234,7 @@ function card(it, num){
       '<button class="mk wrong" type="button" data-self="0">Missed it</button></div>' : '') +
     '<div class="qacts">' +
       (it.bp && subject === "anat" ? '<button class="qact book" type="button" data-book="' + it.bp + '">افتح الكتاب · ص ' + it.bp + '</button>' : '') +
+      '<button class="qact gem" type="button" data-gem="' + esc(it.id) + '">اشرح بـGemini</button>' +
       '<button class="qact wa" type="button" data-wa="' + esc(it.id) + '">اشرح على واتساب</button>' +
     '</div>' +
     '</div>';
@@ -571,8 +572,9 @@ function restoreUI(){
   else setStab(want, true);
   restoreScroll(st.scroll || 0);
 }
-function openSubject(id){
-  subject = id; stab = "train"; tab = 0;
+function openSubject(id, noRestore){
+  subject = id;
+  try{ localStorage.setItem("vb_last_subject", id); }catch(e){} stab = "train"; tab = 0;
   partFilter = "all"; topicFilter = "all"; filter = "all";
   document.querySelectorAll(".chip[data-filter]").forEach(c => c.classList.toggle("on", c.dataset.filter === "all"));
   const m = SUBJECT_META[id] || {};
@@ -584,7 +586,7 @@ function openSubject(id){
   renderSubjectTabs();
   rerender();
   window.scrollTo(0, 0);
-  restoreUI();
+  if (!noRestore) restoreUI();
 }
 function goHome(){
   setView("home");
@@ -836,6 +838,26 @@ document.addEventListener("click", e => {
   document.querySelectorAll(".chip[data-filter]").forEach(c => c.classList.toggle("on", c.dataset.filter === "all"));
   rerender();
   window.scrollTo(0, 0);
+});
+
+/* ---------- ask Gemini ---------- */
+function geminiPrompt(it){
+  let s = 'اشرح لي السؤال ده بالتفصيل: ' + it.q;
+  if (it.opts && it.opts.length) s += ' — الاختيارات: ' + it.opts.join(' / ');
+  const ans = (it.t === "F" || it.t === "E") ? it.a : (it.opts ? it.opts[it.c] : "");
+  if (ans) s += ' — والإجابة الصح: ' + ans;
+  s += '. أنا مش فاهمه.';
+  return s;
+}
+document.addEventListener("click", e => {
+  const b = e.target.closest("[data-gem]");
+  if (!b) return;
+  const it = itemById(b.dataset.gem);
+  if (!it) return;
+  const prompt = geminiPrompt(it);
+  const url = "https://gemini.google.com/app?q=" + encodeURIComponent(prompt);
+  window.open(url, "_blank");
+  copyText(prompt, () => toast("البرومبت اتنسخ، الصقه لو Gemini مملاهوش"));
 });
 
 /* ---------- explain on WhatsApp ---------- */
@@ -1185,4 +1207,16 @@ setView("home");
 $("#subj-title").textContent = "المواد";
 $("#subj-sub").textContent = "اختار المادة اللي عايز تذاكرها";
 buildPartOptions(); buildTopicOptions(); buildScope(); renderChunk();
+})();
+
+/* reopen where the user was after a refresh */
+(function reopenLast(){
+  let last = null;
+  try{ last = localStorage.getItem("vb_last_subject"); }catch(e){ last = null; }
+  if (!last || !DATA[last]) return;
+  let st = null;
+  try{ st = JSON.parse(localStorage.getItem(UI_PREFIX + last) || "null"); }catch(e){ st = null; }
+  if (!st) return;
+  openSubject(last, true);
+  restoreUI();
 })();
