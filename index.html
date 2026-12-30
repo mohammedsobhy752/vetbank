@@ -306,6 +306,53 @@
   .q.ar-on .ans .full.ar{display:block}
   .q .myans{min-height:64px; resize:vertical; overflow:auto; line-height:1.65}
   .badge.E{color:#ffc9a3; border-color:#4a3d1f; background:#221c10}
+  /* ---------- exam mode ---------- */
+  #exammode{position:fixed; inset:0; z-index:80; background:var(--bg); overflow:auto; padding:0 0 90px}
+  #exammode[hidden]{display:none}
+  .exbar{position:sticky; top:0; z-index:2; display:flex; align-items:center; gap:10px; padding:12px;
+    background:rgba(15,18,22,.98); border-bottom:1px solid var(--line)}
+  .exlbl{font-weight:800; color:var(--gold); font-size:13px}
+  .excnt{font-size:12px; color:var(--mut); font-variant-numeric:tabular-nums}
+  .extime{margin-inline-start:auto; font-variant-numeric:tabular-nums; font-weight:800; font-size:17px;
+    color:var(--txt); background:var(--card2); border:1px solid var(--line); border-radius:9px; padding:3px 10px}
+  .extime.low{color:#fff; background:#5a2320; border-color:#7a3230}
+  .exclose{background:transparent; border:1px solid var(--line); color:var(--mut); border-radius:9px;
+    padding:5px 10px; font-family:inherit; font-size:12px; cursor:pointer}
+  .exprogress{height:3px; background:#1b232c}
+  .exprogress i{display:block; height:100%; width:0; background:var(--gold)}
+  #exbody{padding:14px 12px 0}
+  .exq{background:var(--card); border:1px solid var(--line); border-radius:14px; padding:13px}
+  .exmeta{display:flex; gap:8px; align-items:center; margin-bottom:8px}
+  .exsrc{font-size:10.5px; color:#b6b3a0; letter-spacing:.4px}
+  .exqtxt{font-size:15.5px; line-height:1.75; margin-bottom:10px}
+  .exopts{display:flex; flex-direction:column; gap:6px}
+  .exopt{display:block; width:100%; text-align:start; padding:9px 12px; border:1px solid var(--line);
+    border-radius:9px; background:#1b232c; color:var(--txt); font-family:inherit; font-size:14px; cursor:pointer}
+  .exopt.on{background:rgba(217,178,90,.16); border-color:var(--gold); color:var(--gold); font-weight:700}
+  .exfill{width:100%; padding:9px 11px; border-radius:9px; border:1px solid var(--line); background:#12171d;
+    color:var(--txt); font-family:inherit; font-size:14px}
+  .exessay{width:100%; padding:9px 11px; border-radius:9px; border:1px solid var(--line); background:#12171d;
+    color:var(--txt); font-family:inherit; font-size:14px; line-height:1.6; resize:vertical}
+  .exfoot{position:fixed; inset-inline:0; bottom:0; display:flex; gap:8px; padding:10px 12px;
+    background:rgba(15,18,22,.98); border-top:1px solid var(--line); z-index:3}
+  .exbtn{flex:1 1 0; min-height:44px; border-radius:11px; border:1px solid var(--line); background:var(--card2);
+    color:var(--txt); font-family:inherit; font-size:14px; font-weight:700; cursor:pointer}
+  .exbtn.go{background:var(--gold); border-color:var(--gold); color:#14181d}
+  .exbtn:disabled{opacity:.4}
+  .exlab{display:block; font-size:11.5px; color:var(--mut); margin:10px 0 4px}
+  .exres{padding:0 0 4px}
+  .exscore{background:var(--card); border:1px solid var(--gold); border-radius:16px; padding:16px;
+    text-align:center; margin-bottom:12px}
+  .exscore .big{font-size:30px; font-weight:800; color:var(--gold)}
+  .exscore .sub{font-size:12.5px; color:var(--mut); margin-top:4px}
+  .exrow{border-top:1px solid var(--line); padding:10px 0; font-size:13px; line-height:1.7}
+  .exrow:first-child{border-top:0}
+  .exrow .rq{color:var(--txt); font-weight:600}
+  .exrow .ra{color:var(--green); margin-top:3px}
+  .exrow .ry{color:var(--red); margin-top:3px}
+  .exrow .rx{color:var(--mut); margin-top:3px; font-size:12.5px}
+  .exrow .xar{direction:rtl; text-align:right; unicode-bidi:plaintext; color:#d3dde8; margin-top:5px;
+    padding:6px 9px; background:#10161c; border-inline-start:2px solid var(--gold); border-radius:6px; font-size:12.5px}
 </style>
 </head>
 <body>
@@ -334,6 +381,7 @@
     <button class="chip" data-filter="unanswered" type="button">Not answered</button>
     <select id="partsel"><option value="all">All parts</option></select>
     <button class="chip" id="btn-sync" type="button">Sync devices</button>
+    <button class="chip" id="btn-exam" type="button">وضع الامتحان</button>
     <button class="chip reset" id="btn-reset" type="button">Reset</button>
   </div>
   <div class="scopenote" id="scope-note"></div>
@@ -377,6 +425,39 @@
         <button class="rmbtn rmghost" id="rm-no" type="button">Cancel</button>
       </div>
     </div>
+  </div>
+</div>
+<div class="modal" id="examsetup" hidden>
+  <div class="modalbox" role="dialog" aria-modal="true">
+    <h2>وضع الامتحان</h2>
+    <p style="font-size:12.5px;color:var(--mut);margin:0 0 2px">اختار القسم وعدد الأسئلة والوقت، والتايمر بيبدأ مع أول سؤال.</p>
+    <label class="exlab" for="ex-part">القسم</label>
+    <select id="ex-part" style="width:100%"></select>
+    <label class="exlab" for="ex-count">عدد الأسئلة</label>
+    <select id="ex-count" style="width:100%"></select>
+    <label class="exlab" for="ex-min">الوقت (دقايق)</label>
+    <select id="ex-min" style="width:100%">
+      <option value="5">5</option><option value="10">10</option><option value="15">15</option>
+      <option value="20" selected>20</option><option value="30">30</option><option value="45">45</option><option value="60">60</option>
+    </select>
+    <div class="rmrow" style="margin-top:14px">
+      <button class="rmbtn" id="ex-start" type="button">ابدأ الامتحان</button>
+      <button class="rmbtn rmghost" id="ex-cancel" type="button">إلغاء</button>
+    </div>
+  </div>
+</div>
+<div id="exammode" hidden>
+  <div class="exbar">
+    <span class="exlbl">امتحان</span>
+    <span class="excnt" id="ex-count-lbl">1 / 10</span>
+    <span class="extime" id="ex-time">20:00</span>
+    <button class="exclose" id="ex-quit" type="button">خروج</button>
+  </div>
+  <div class="exprogress"><i id="ex-progress"></i></div>
+  <div id="exbody"></div>
+  <div class="exfoot">
+    <button class="exbtn" id="ex-prev" type="button">Previous</button>
+    <button class="exbtn go" id="ex-next" type="button">Next</button>
   </div>
 </div>
 <div class="toast" id="toast"></div>

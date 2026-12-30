@@ -136,7 +136,7 @@ function renderChunk(){
   applyMarks();
   const emptyEl = $("#empty");
   emptyEl.style.display = scope.length ? "none" : "block";
-  emptyEl.textContent = items().length === 0 ? "لم يتم وضع أسئلة حتى الآن" : "No questions in this filter.";
+  emptyEl.textContent = cur().empty || (items().length === 0 ? "لم يتم وضع أسئلة حتى الآن" : "No questions in this filter.");
   if (rendered < scope.length){
     const b = document.createElement("button");
     b.className = "more"; b.id = "more"; b.type = "button";
@@ -382,6 +382,146 @@ $("#sync-load").addEventListener("click", () => {
     } catch(e){}
   }
 })();
+
+
+/* ---------- exam mode ---------- */
+let exam = null;
+let lastCfg = null;
+function shuffleArr(a){ for (let i=a.length-1;i>0;i--){ const j=Math.floor(Math.random()*(i+1)); const t=a[i]; a[i]=a[j]; a[j]=t; } return a; }
+function fmtT(s){ s=Math.max(0,s); const m=Math.floor(s/60), x=s%60; return (m<10?"0":"")+m+":"+(x<10?"0":"")+x; }
+
+$("#btn-exam").addEventListener("click", () => {
+  if (!items().length){ toast("مفيش أسئلة في القسم ده"); return; }
+  const ps = parts().filter(p => partItems(p.id).length);
+  $("#ex-part").innerHTML = '<option value="all">كل الأقسام (' + items().length + ')</option>' +
+    ps.map(p => '<option value="' + p.id + '">' + esc(p.name + (p.sub ? " · " + p.sub : "")) + ' (' + partItems(p.id).length + ')</option>').join("");
+  const tot = items().length;
+  const counts = [10,20,30,50,75,100].filter(n => n < tot).concat([tot]);
+  $("#ex-count").innerHTML = counts.map(n => '<option value="' + n + '">' + (n === tot ? "الكل (" + n + ")" : n + " سؤال") + '</option>').join("");
+  $("#ex-count").value = String(Math.min(20, tot));
+  $("#examsetup").hidden = false;
+});
+$("#ex-cancel").addEventListener("click", () => { $("#examsetup").hidden = true; });
+$("#ex-start").addEventListener("click", () => {
+  startExam($("#ex-part").value, Number($("#ex-count").value), Number($("#ex-min").value));
+});
+
+function startExam(pid, want, mins){
+  const pool = (pid === "all" ? items() : partItems(pid)).slice();
+  shuffleArr(pool);
+  const qs = pool.slice(0, Math.min(want, pool.length));
+  if (!qs.length) return;
+  if (exam && exam.timer) clearInterval(exam.timer);
+  exam = {qs:qs, i:0, ans:{}, left:mins*60, mins:mins, pid:pid, want:want, timer:null, over:false};
+  lastCfg = {pid:pid, want:want, mins:mins};
+  $("#examsetup").hidden = true;
+  const el = document.getElementById("exammode");
+  el.hidden = false; el.scrollTop = 0;
+  document.querySelector(".exfoot").style.display = "flex";
+  document.body.style.overflow = "hidden";
+  paintExam();
+  exam.timer = setInterval(tickExam, 1000);
+}
+function tickExam(){
+  if (!exam || exam.over) return;
+  exam.left--;
+  const t = document.getElementById("ex-time");
+  if (t){ t.textContent = fmtT(exam.left); t.classList.toggle("low", exam.left <= 60); }
+  if (exam.left <= 0) finishExam();
+}
+function paintExam(){
+  const it = exam.qs[exam.i];
+  document.getElementById("ex-count-lbl").textContent = (exam.i+1) + " / " + exam.qs.length;
+  const t = document.getElementById("ex-time");
+  t.textContent = fmtT(exam.left); t.classList.toggle("low", exam.left <= 60);
+  document.getElementById("ex-progress").style.width = (((exam.i+1)/exam.qs.length)*100) + "%";
+  const a = exam.ans[it.id];
+  let h = '<div class="exq"><div class="exmeta"><span class="badge ' + it.t + '">' + TYPES[it.t] + '</span>' +
+    (it.src ? '<span class="exsrc">' + esc(it.src) + '</span>' : '') + '</div>' +
+    '<div class="exqtxt">' + esc(it.q) + '</div>';
+  if (it.t === "T") h += '<div class="exopts">' + ["True","False"].map((o,i) =>
+      '<button class="exopt' + (a === i ? " on" : "") + '" data-i="' + i + '" type="button">' + o + '</button>').join("") + '</div>';
+  else if (it.t === "M") h += '<div class="exopts">' + it.opts.map((o,i) =>
+      '<button class="exopt' + (a === i ? " on" : "") + '" data-i="' + i + '" type="button">' + esc(o) + '</button>').join("") + '</div>';
+  else if (it.t === "F") h += '<input class="exfill" id="exfill" type="text" placeholder="type the answer" autocomplete="off" value="' + esc(a || "") + '">';
+  else h += '<textarea class="exessay" id="exessay" rows="4" placeholder="Write your answer" autocomplete="off">' + esc(a || "") + '</textarea>';
+  h += '</div>';
+  document.getElementById("exbody").innerHTML = h;
+  document.getElementById("ex-next").textContent = exam.i === exam.qs.length-1 ? "Finish" : "Next";
+  document.getElementById("ex-prev").disabled = exam.i === 0;
+}
+document.getElementById("exbody").addEventListener("click", e => {
+  if (!exam || exam.over) return;
+  const b = e.target.closest(".exopt");
+  if (!b) return;
+  exam.ans[exam.qs[exam.i].id] = Number(b.dataset.i);
+  paintExam();
+});
+document.getElementById("exbody").addEventListener("input", e => {
+  if (!exam || exam.over) return;
+  if (e.target.id === "exfill" || e.target.id === "exessay") exam.ans[exam.qs[exam.i].id] = e.target.value;
+});
+document.getElementById("ex-prev").addEventListener("click", () => { if (exam && exam.i > 0){ exam.i--; paintExam(); } });
+document.getElementById("ex-next").addEventListener("click", () => {
+  if (!exam) return;
+  if (exam.i === exam.qs.length - 1){ finishExam(); return; }
+  exam.i++; paintExam();
+});
+document.getElementById("ex-quit").addEventListener("click", () => { if (exam) closeExam(); });
+function closeExam(){
+  if (exam && exam.timer) clearInterval(exam.timer);
+  exam = null;
+  document.getElementById("exammode").hidden = true;
+  document.body.style.overflow = "";
+}
+function finishExam(){
+  if (!exam || exam.over) return;
+  exam.over = true;
+  if (exam.timer) clearInterval(exam.timer);
+  const used = exam.mins*60 - Math.max(0, exam.left);
+  const rows = exam.qs.map(it => {
+    const a = exam.ans[it.id];
+    if (it.t === "T" || it.t === "M"){
+      const right = it.t === "T" ? (it.c === 0 ? "True" : "False") : it.opts[it.c];
+      const yours = (a === undefined || a === null || a === "") ? "—" : (it.t === "T" ? (a === 0 ? "True" : "False") : it.opts[a]);
+      return {it:it, ok: a === it.c, yours: yours, right: right};
+    }
+    if (it.t === "F"){
+      const yours = String(a || "").trim() || "—";
+      const ok = yours !== "—" && [it.a].concat(it.alt || []).map(norm).indexOf(norm(yours)) !== -1;
+      return {it:it, ok: ok, yours: yours, right: it.a};
+    }
+    return {it:it, ok: null, yours: String(a || "").trim() || "—", right: it.a};
+  });
+  const graded = rows.filter(r => r.ok !== null);
+  const rightN = graded.filter(r => r.ok).length;
+  const pct = graded.length ? Math.round(rightN / graded.length * 100) : 0;
+  const essays = rows.length - graded.length;
+  let h = '<div class="exres"><div class="exscore"><div class="big">' + rightN + ' / ' + graded.length + '</div>' +
+    '<div class="sub">' + pct + '% · الوقت المستخدم ' + fmtT(used) + (essays ? ' · ' + essays + ' سؤال مقالي بيتصحح يدوي' : '') + '</div></div>' +
+    '<div class="exq" style="padding:12px"><div style="font-weight:800;color:var(--gold);margin-bottom:4px">التصحيح بالشرح</div>';
+  rows.forEach((r, i) => {
+    const cls = r.ok === null ? "essay" : (r.ok ? "ok" : "no");
+    h += '<div class="exrow ' + cls + '"><div class="rq">' + (i+1) + '. ' + esc(r.it.q) + '</div>' +
+      (r.ok === null
+        ? '<div class="rx">إجابتك: ' + esc(r.yours) + '</div><div class="ra">الإجابة النموذجية: ' + esc(r.right) + '</div>'
+        : '<div class="' + (r.ok ? 'ra' : 'ry') + '">إجابتك: ' + esc(r.yours) + (r.ok ? ' ✓' : ' ✗') + '</div>' +
+          (r.ok ? '' : '<div class="ra">الإجابة الصحيحة: ' + esc(r.right) + '</div>')) +
+      (r.it.e ? '<div class="rx">' + esc(r.it.e) + '</div>' : '') +
+      (r.it.eAr ? '<div class="xar">' + esc(r.it.eAr) + '</div>' : '') + '</div>';
+  });
+  h += '</div><div class="rmrow" style="margin:12px 0 0">' +
+    '<button class="rmbtn" id="ex-retake" type="button">امتحان تاني</button>' +
+    '<button class="rmbtn rmghost" id="ex-done" type="button">قفل</button></div></div>';
+  document.getElementById("exbody").innerHTML = h;
+  document.querySelector(".exfoot").style.display = "none";
+  const t = document.getElementById("ex-time");
+  t.textContent = fmtT(used); t.classList.remove("low");
+  document.getElementById("ex-progress").style.width = "100%";
+  const el = document.getElementById("exammode"); el.scrollTop = 0;
+  document.getElementById("ex-retake").addEventListener("click", () => { const c = lastCfg; closeExam(); startExam(c.pid, c.want, c.mins); });
+  document.getElementById("ex-done").addEventListener("click", closeExam);
+}
 
 /* boot */
 renderSubjectChips();
