@@ -931,6 +931,7 @@ async function bkLoad(url, page){
     catch(e){ empty.hidden = false; empty.textContent = "مقدرتش أحمّل الكتاب."; scroll.hidden = true; return; }
     document.getElementById("bk-total").textContent = "/ " + BK.total;
     await loadPageMap();
+    await loadCancelled();
     await bkBuild();
     bkGo(page || 1, true);
   }
@@ -957,7 +958,9 @@ async function bkBuild(){
   if (BK.io){ BK.io.disconnect(); BK.io = null; }
   let h = "";
   for (let i = 1; i <= BK.total; i++){
-    h += '<div class="bkpage" data-page="' + i + '" style="width:' + BK.pageW + 'px;height:' + BK.pageH + 'px">' +
+    const c = cancelledFor(i);
+    h += '<div class="bkpage' + (c ? " cancelled" : "") + '" data-page="' + i + '" style="width:' + BK.pageW + 'px;height:' + BK.pageH + 'px">' +
+         (c ? '<div class="bk-flag">' + esc(c.label || "ملغي") + '</div>' : '') +
          '<canvas></canvas><div class="bktl"></div></div>';
   }
   box.innerHTML = h;
@@ -1048,6 +1051,8 @@ function bkTrack(){
     if (inp) inp.value = best;
   }
   BK.scroll = Math.round(wrap.scrollTop || 0);
+  const inp = document.getElementById("bk-page");
+  if (inp) inp.classList.toggle("cancelled", !!cancelledFor(best));
   audFollow();
   saveUISoon();
 }
@@ -1327,6 +1332,23 @@ async function loadPageMap(){
   catch(e){ PAGE_GROUPS = {}; }
   return PAGE_GROUPS;
 }
+let CANCELLED = null;
+async function loadCancelled(){
+  if (CANCELLED) return CANCELLED;
+  try{
+    const r = await fetch("/data/cancelled.json", {cache: "no-cache"});
+    const j = await r.json();
+    CANCELLED = Array.isArray(j) ? j : [];
+  }catch(e){ CANCELLED = []; }
+  return CANCELLED;
+}
+function cancelledFor(p){
+  const rs = CANCELLED || [];
+  for (let i = 0; i < rs.length; i++){
+    if (p >= rs[i].from && p <= rs[i].to) return rs[i];
+  }
+  return null;
+}
 function groupForPage(p){
   const map = PAGE_GROUPS || {};
   const rs = map[subject] || [];
@@ -1411,7 +1433,8 @@ function audPaint(){
   if (!audTopic){
     if (stab === "book" && curT){
       bar.hidden = false;
-      ttlEl.textContent = groupLabel(audCurGroup) + " · " + "\u2066" + curName + "\u2069";
+      const cxl = cancelledFor(BK.current || 1);
+      ttlEl.textContent = (cxl ? "الجزء ده ملغي · " : "") + groupLabel(audCurGroup) + " · " + "\u2066" + curName + "\u2069";
       playBtn.textContent = "▶";
       playBtn.style.display = AUDIO[curT.session] ? "" : "none";
       document.getElementById("aud-fill").style.width = "0%";
@@ -1428,8 +1451,9 @@ function audPaint(){
   bar.hidden = false;
   const playingSame = !!(curT && audTopic === curT.id);
   const iso = s => "\u2066" + s + "\u2069";
+  const cxlNow = (stab === "book") ? cancelledFor(BK.current || 1) : null;
   document.getElementById("aud-ttl").textContent = (stab === "book" && curT)
-    ? (groupLabel(audCurGroup) + " · " + (playingSame ? "بيشغّل الشرح" : "بيشغّل: " + iso(audLabel || "")))
+    ? ((cxlNow ? "الجزء ده ملغي · " : "") + groupLabel(audCurGroup) + " · " + (playingSame ? "بيشغّل الشرح" : "بيشغّل: " + iso(audLabel || "")))
     : iso(audLabel || "شرح");
   document.getElementById("aud-play").textContent = el.paused ? "▶" : "⏸";
   const total = audTotal();
