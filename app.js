@@ -1562,19 +1562,47 @@ function storySessions(){
   }
   return seen.sort((a, b) => Number(String(a).replace(/\D/g, "")) - Number(String(b).replace(/\D/g, "")));
 }
+function voiceList(){ try{ return speechSynthesis.getVoices() || []; }catch(e){ return []; } }
+function arVoice(){ return voiceList().filter(v => /^ar/i.test(v.lang || ""))[0] || null; }
+function waitVoices(){
+  return new Promise(res => {
+    if (!("speechSynthesis" in window)){ res([]); return; }
+    if (voiceList().length){ res(voiceList()); return; }
+    let done = false, tries = 0;
+    const finish = () => { if (done) return; done = true; res(voiceList()); };
+    try{ speechSynthesis.addEventListener("voiceschanged", finish, {once: true}); }catch(e){}
+    const tick = () => {
+      if (done) return;
+      if (voiceList().length || tries++ >= 8){ finish(); return; }
+      setTimeout(tick, 150);
+    };
+    tick();
+  });
+}
+function markNoArVoice(){
+  const say = document.getElementById("story-say");
+  if (say) say.disabled = true;
+  if (document.getElementById("story-voice-note")) return;
+  const bar = document.querySelector(".storybar");
+  if (!bar) return;
+  const note = document.createElement("div");
+  note.id = "story-voice-note";
+  note.className = "storyvoicenote";
+  note.textContent = "جهازك ماعندوش صوت عربي";
+  bar.appendChild(note);
+}
 function speakAr(text){
-  if (!("speechSynthesis" in window)){ toast("الصوت مش متاح على الجهاز"); return; }
-  const vs = speechSynthesis.getVoices() || [];
-  const ar = vs.filter(v => /^ar/i.test(v.lang));
-  if (vs.length && !ar.length){ toast("الصوت العربي مش متاح على الجهاز"); return; }
+  if (!("speechSynthesis" in window)){ markNoArVoice(); return; }
+  const v = arVoice();
+  if (!v){ markNoArVoice(); return; }
   try{
     const u = new SpeechSynthesisUtterance(String(text).slice(0, 4000));
-    u.lang = ar.length ? ar[0].lang : "ar-EG";
+    u.lang = v.lang || "ar-EG";
     u.rate = 0.9; u.pitch = 1;
-    if (ar.length) u.voice = ar[0];
+    u.voice = v;
     speechSynthesis.cancel();
     speechSynthesis.speak(u);
-  }catch(e){ toast("الصوت مش متاح على الجهاز"); }
+  }catch(e){ markNoArVoice(); }
 }
 async function renderStory(){
   const body = document.getElementById("storybody");
@@ -1600,8 +1628,15 @@ async function renderStory(){
   body.innerHTML = '<div class="storytitle">' + esc(item.title || ("Session " + String(storyPick).replace(/^s/i, ""))) + '</div>' +
     '<div class="storytxt">' + paras.map(t => '<p>' + esc(t) + '</p>').join("") + '</div>';
   if (say){
+    const note = document.getElementById("story-voice-note");
+    if (note) note.remove();
     say.disabled = false;
     say.onclick = () => speakAr((item.title ? item.title + ". " : "") + paras.join(" "));
+    if (!arVoice()){
+      waitVoices().then(vs => {
+        if (!(vs || []).some(x => /^ar/i.test(x.lang || ""))) markNoArVoice();
+      });
+    }
   }
 }
 
