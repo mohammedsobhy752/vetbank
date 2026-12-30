@@ -636,7 +636,7 @@ $("#btn-weak").addEventListener("click", () => {
   ranked.forEach(r => { pool = pool.concat(topicItems(r.t.id)); });
   shuffleArr(pool);
   pool = pool.slice(0, Math.min(40, pool.length));
-  startExamPool(pool, Math.max(5, pool.length), "أضعف " + ranked.length + " أجزاء");
+  startExamPool(pool, Math.max(5, pool.length), ranked.length === 1 ? "أضعف جزء" : "أضعف " + ranked.length + " أجزاء");
 });
 document.addEventListener("click", e => {
   const d = e.target.closest("[data-drill]");
