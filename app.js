@@ -734,7 +734,7 @@ document.addEventListener("click", e => {
 
 /* ---------- embedded book viewer ---------- */
 const BK = {doc: null, url: null, page: 1, zoom: 1, busy: false, total: 0};
-if (window.pdfjsLib) pdfjsLib.GlobalWorkerOptions.workerSrc = "pdfjs/pdf.worker.min.js";
+if (window.pdfjsLib) pdfjsLib.GlobalWorkerOptions.workerSrc = "pdf.worker.min.js";
 async function bkLoad(url, page){
   const scroll = document.getElementById("bk-scroll");
   const empty = document.getElementById("bookempty");
