@@ -623,6 +623,7 @@ function setStab(st, keepFilters){
   const hdr0 = document.querySelector("header");
   if (hdr0) hdr0.classList.remove("hdr-hide");
   hdrLast = 0;
+  setTimeout(() => { try{ audPaint(); }catch(e){} }, 0);
   if (st === "train") tab = 0;
   else if (st === "exams") tab = 1;
   renderSubjectTabs();
@@ -923,9 +924,11 @@ async function bkLoad(url, page){
     try{ BK.doc = await pdfjsLib.getDocument(url).promise; BK.total = BK.doc.numPages; }
     catch(e){ empty.hidden = false; empty.textContent = "مقدرتش أحمّل الكتاب."; scroll.hidden = true; return; }
     document.getElementById("bk-total").textContent = "/ " + BK.total;
+    await loadPageMap();
     await bkBuild();
     bkGo(page || 1, true);
   }
+  audFollow();
   if (BK.pendingScroll !== null){
     const y = BK.pendingScroll;
     BK.pendingScroll = null;
@@ -1044,6 +1047,7 @@ function bkTrack(){
     document.getElementById("bk-page").value = best;
   }
   BK.scroll = Math.round(wrap.scrollTop);
+  audFollow();
   saveUISoon();
 }
 function bkZoom(d){
@@ -1309,6 +1313,26 @@ const AUDIO = {
   s9: "audio/s9.m4a", s10: "audio/s10.m4a", s11: "audio/s11.m4a"
 };
 let aud = null, audTopic = null, audStart = 0, audEnd = Infinity, audLabel = "";
+let audCurGroup = null, PAGE_GROUPS = null;
+async function loadPageMap(){
+  if (PAGE_GROUPS) return PAGE_GROUPS;
+  try{ const r = await fetch("bookmap.json", {cache: "force-cache"}); PAGE_GROUPS = await r.json(); }
+  catch(e){ PAGE_GROUPS = {}; }
+  return PAGE_GROUPS;
+}
+function groupForPage(p){
+  const map = PAGE_GROUPS || {};
+  const rs = map[subject] || [];
+  for (let i = 0; i < rs.length; i++){ if (p >= rs[i].from && p <= rs[i].to) return rs[i].g; }
+  let best = null, bd = 1e9;
+  rs.forEach(r => { const d = Math.min(Math.abs(p - r.from), Math.abs(p - r.to)); if (d < bd){ bd = d; best = r.g; } });
+  return best;
+}
+function audFollow(){
+  if (stab !== "book") return;
+  const g = groupForPage(BK.current || 1);
+  if (g !== audCurGroup){ audCurGroup = g; audPaint(); }
+}
 function audEl(){
   if (!aud){
     aud = new Audio();
@@ -1340,7 +1364,27 @@ function audFmt(x){ x = Math.max(0, Math.round(x)); const m = Math.floor(x / 60)
 function audPaint(){
   const bar = document.getElementById("audbar");
   if (!bar) return;
-  if (!audTopic){ bar.hidden = true; return; }
+  const playBtn = document.getElementById("aud-play");
+  const ttlEl = document.getElementById("aud-ttl");
+  const sw = document.getElementById("aud-switch");
+  const curT = audCurGroup ? topics().filter(t => t.id === audCurGroup)[0] : null;
+  const curName = curT ? ("S" + String(curT.session || "").replace(/^s/i, "") + " · " + curT.name) : "";
+  if (!audTopic){
+    if (stab === "book" && curT){
+      bar.hidden = false;
+      ttlEl.textContent = "شرح الجزئية: " + curName;
+      playBtn.textContent = "▶";
+      playBtn.style.display = AUDIO[curT.session] ? "" : "none";
+      document.getElementById("aud-fill").style.width = "0%";
+      document.getElementById("aud-time").textContent = "—";
+      if (sw) sw.hidden = true;
+      return;
+    }
+    playBtn.style.display = "";
+    bar.hidden = true;
+    return;
+  }
+  playBtn.style.display = "";
   const el = audEl();
   bar.hidden = false;
   document.getElementById("aud-ttl").textContent = audLabel || "شرح";
@@ -1349,6 +1393,11 @@ function audPaint(){
   const done = Math.min(total, Math.max(0, (el.currentTime || 0) - audStart));
   document.getElementById("aud-fill").style.width = (total ? Math.min(100, done / total * 100) : 0) + "%";
   document.getElementById("aud-time").textContent = audFmt(done) + " / " + audFmt(total);
+  if (sw){
+    const can = !!(curT && audTopic !== curT.id && AUDIO[curT.session]);
+    sw.hidden = !can;
+    if (can) sw.textContent = "انتقل لشرح الجزئية دي ▶";
+  }
 }
 function audTick(){
   const el = audEl();
@@ -1394,11 +1443,12 @@ document.addEventListener("click", e => {
 });
 document.getElementById("aud-play").addEventListener("click", () => {
   const el = audEl();
-  if (!audTopic) return;
+  if (!audTopic){ if (audCurGroup) audPlayTopic(audCurGroup); return; }
   if (el.paused){ el.play().catch(() => {}); } else el.pause();
   audPaint();
 });
 document.getElementById("aud-x").addEventListener("click", audStop);
+document.getElementById("aud-switch").addEventListener("click", () => { if (audCurGroup) audPlayTopic(audCurGroup); });
 document.getElementById("aud-bar").addEventListener("click", e => {
   if (!audTopic) return;
   const el = audEl();
