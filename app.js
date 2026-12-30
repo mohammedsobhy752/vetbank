@@ -49,6 +49,28 @@ function isRight(it){
   if (it.t === "E") return r.p === 1;
   return r.p === it.c;
 }
+function matchesFilter(it){
+  if (partFilter !== "all" && it.p !== partFilter) return false;
+  if (filter === "wrong") return isAnswered(it) && !isRight(it);
+  if (filter === "unanswered") return !isAnswered(it);
+  return true;
+}
+function chipCounts(){
+  const base = items().filter(it => partFilter === "all" || it.p === partFilter);
+  let w = 0, u = 0;
+  base.forEach(it => { if (!isAnswered(it)) u++; else if (!isRight(it)) w++; });
+  return {all: base.length, wrong: w, unanswered: u};
+}
+function paintChips(){
+  const c = chipCounts();
+  const set = (f, n, label) => {
+    const b = document.querySelector('.chip[data-filter="' + f + '"]');
+    if (b) b.textContent = label + " (" + n + ")";
+  };
+  set("all", c.all, "All");
+  set("wrong", c.wrong, "Wrong only");
+  set("unanswered", c.unanswered, "Not answered");
+}
 function partItems(pid){ return items().filter(it => it.p === pid); }
 function partDone(pid){ const a = partItems(pid); return a.length > 0 && a.every(isAnswered); }
 
@@ -61,6 +83,7 @@ function paintStats(){
   const s = stats();
   $("#s-total").textContent = s.total; $("#s-done").textContent = s.done;
   $("#s-right").textContent = s.right; $("#s-wrong").textContent = s.wrong; $("#s-left").textContent = s.left;
+  paintChips();
 }
 function esc(s){ return String(s).replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c])); }
 
@@ -209,6 +232,34 @@ function answer(it, val){
   const d = document.querySelector('#list .q[data-id="' + it.id + '"]');
   if (d){ paintCard(d); d.classList.add("open"); }
   paintStats(); rebuildHeads(); buildPartOptions();
+  if (!matchesFilter(it)) dropFromList(it);
+}
+function dropFromList(it){
+  const d = document.querySelector('#list .q[data-id="' + it.id + '"]');
+  if (!d) return;
+  d.remove();
+  scope = scope.filter(x => x.id !== it.id);
+  rendered = Math.max(0, rendered - 1);
+  document.querySelectorAll('#list .parthead').forEach(h => {
+    let n = h.nextElementSibling, any = false;
+    while (n && !n.classList.contains("parthead")){
+      if (n.classList.contains("q")){ any = true; break; }
+      if (n.id === "more") break;
+      n = n.nextElementSibling;
+    }
+    if (!any) h.remove();
+  });
+  const more = document.getElementById("more");
+  if (more){
+    const left = scope.length - rendered;
+    if (left <= 0) more.remove(); else more.textContent = "Show more (" + left + " left)";
+  }
+  if (!document.querySelector("#list .q")){
+    const emptyEl = $("#empty");
+    emptyEl.style.display = "block";
+    emptyEl.textContent = cur().empty || (items().length === 0 ? "لم يتم وضع أسئلة حتى الآن" : "No questions in this filter.");
+  }
+  updateScopeNote();
 }
 function selfMark(it, val){
   const r = S()[it.id] || {};
@@ -219,6 +270,7 @@ function selfMark(it, val){
   S()[it.id] = r; save();
   if (d0){ d0.classList.add("open"); paintCard(d0); }
   paintStats(); rebuildHeads(); buildPartOptions();
+  if (!matchesFilter(it)) dropFromList(it);
 }
 function rerender(){ $("#list").innerHTML = ""; rendered = 0; buildScope(); buildPartOptions(); renderChunk(); }
 function toast(m){ const t = $("#toast"); t.textContent = m; t.classList.add("show"); clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove("show"), 1600); }
