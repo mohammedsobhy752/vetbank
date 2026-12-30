@@ -290,6 +290,25 @@
   .q.open .reveal{color:var(--mut)}
   .ans{display:none; border-top:1px dashed var(--line); padding:10px 12px 11px; background:#131920}
   .q.open .ans{display:block}
+  #audrow{display:flex; align-items:center; gap:6px; flex-wrap:wrap; padding:8px 12px; background:#12171d; border-bottom:1px solid var(--line)}
+  #audrow[hidden]{display:none}
+  .audrowlbl{font-size:12px; color:var(--mut); margin-inline-end:2px}
+  .audchip{background:#1b232c; border:1px solid var(--line); color:#cfe0ef; border-radius:999px;
+    padding:5px 11px; font:inherit; font-size:12.5px; cursor:pointer}
+  .audchip:hover{border-color:var(--gold); color:var(--gold)}
+  #audbar{position:fixed; left:0; right:0; bottom:0; z-index:70; display:flex; align-items:center; gap:10px;
+    padding:9px 12px; background:#141a21; border-top:1px solid var(--line); box-shadow:0 -8px 20px rgba(0,0,0,.45)}
+  #audbar[hidden]{display:none}
+  #aud-play{width:38px; height:38px; border-radius:50%; border:1px solid var(--gold); background:#221c0e;
+    color:var(--gold); font-size:15px; cursor:pointer; flex:0 0 auto}
+  .audmid{flex:1; min-width:0}
+  .audttl{font-size:12.5px; color:var(--txt); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; margin-bottom:5px}
+  .abar{height:6px; border-radius:3px; background:#232c36; position:relative; cursor:pointer}
+  .abar i{position:absolute; top:0; bottom:0; inset-inline-start:0; background:var(--gold); border-radius:3px; width:0}
+  .atime{font-size:11.5px; color:var(--mut); font-variant-numeric:tabular-nums; flex:0 0 auto}
+  #aud-x{background:none; border:1px solid var(--line); color:var(--mut); border-radius:8px;
+    width:30px; height:30px; cursor:pointer; flex:0 0 auto}
+  #aud-x:hover{border-color:var(--red); color:var(--red)}
   .segrow{display:flex; gap:8px; margin-top:6px}
   .seg{flex:1; padding:9px 10px; border-radius:10px; border:1px solid var(--line); background:#131920; color:#cfe0ef; font:inherit; font-size:13px; cursor:pointer}
   .seg.on{background:var(--gold); color:#1a1205; border-color:var(--gold); font-weight:700}
@@ -521,6 +540,7 @@
     </div>
     <button id="bk-close" class="bkclose" type="button">✕ قفل الكتاب</button>
   </div>
+  <div id="audrow" hidden></div>
   <div id="bk-scroll"><canvas id="bk-canvas"></canvas></div>
   <div class="bookempty" id="bookempty" hidden>مفيش كتاب للمادة دي لسه.</div>
 </section>
@@ -622,6 +642,15 @@
     <button class="exclose" id="focus-close" type="button">قفل</button>
   </div>
   <div id="focusbody"></div>
+</div>
+<div id="audbar" hidden>
+  <button id="aud-play" type="button" aria-label="تشغيل/إيقاف">▶</button>
+  <div class="audmid">
+    <div class="audttl" id="aud-ttl"></div>
+    <div class="abar" id="aud-bar"><i id="aud-fill"></i></div>
+  </div>
+  <div class="atime" id="aud-time">0:00</div>
+  <button id="aud-x" type="button" aria-label="قفل المشغل">✕</button>
 </div>
 <div class="toast" id="toast"></div>
 <script src="pdf.min.js"></script>

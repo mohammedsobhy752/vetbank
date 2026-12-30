@@ -167,6 +167,7 @@ function topicHead(tid){
       '<bdi class="td">' + st.ans + "/" + st.n + '</bdi>' +
     '</div>' +
     '<div class="tacts">' +
+      (AUDIO[(topics().filter(x => x.id === tid)[0] || {}).session] ? '<button class="tbtn" type="button" data-aud="' + tid + '">اسمع الشرح ▶</button>' : '') +
       '<button class="tbtn" type="button" data-drill="' + tid + '">دريل 10 أسئلة</button>' +
       (studyBtn(t) || '<button class="tbtn ghost" type="button" disabled>ذاكر الجزء</button>') +
     '</div>';
@@ -622,7 +623,7 @@ function setStab(st, keepFilters){
   document.body.classList.toggle("book", isBook);
   document.body.classList.toggle("report", st === "report");
   document.getElementById("btn-exam-year").style.display = st === "exams" ? "" : "none";
-  if (isBook){ loadBookTab(); saveUISoon(); return; }
+  if (isBook){ renderAudRow(); loadBookTab(); saveUISoon(); return; }
   if (!keepFilters){ partFilter = "all"; topicFilter = "all"; }
   rerender();
   if (!keepFilters) window.scrollTo(0, 0);
@@ -994,6 +995,117 @@ $("#btn-weak").addEventListener("click", () => {
   pool = pool.slice(0, Math.min(40, pool.length));
   startExamPool(pool, Math.max(5, pool.length), ranked.length === 1 ? "أضعف جزء" : "أضعف " + ranked.length + " أجزاء");
 });
+/* ---------- audio: listen to the lecture explanation ---------- */
+const AUDIO = { s1: "audio/s1.m4a" };
+let aud = null, audTopic = null, audStart = 0, audEnd = Infinity, audLabel = "";
+function audEl(){
+  if (!aud){
+    aud = new Audio();
+    aud.preload = "metadata";
+    aud.addEventListener("timeupdate", audTick);
+    aud.addEventListener("play", audPaint);
+    aud.addEventListener("pause", audPaint);
+    aud.addEventListener("loadedmetadata", audPaint);
+  }
+  return aud;
+}
+function audSection(t){
+  const list = topics().filter(x => x.session === t.session).sort((a, b) => (a.order || 0) - (b.order || 0));
+  const i = list.findIndex(x => x.id === t.id);
+  const nx = list[i + 1];
+  const start = Number(t.start) || 0;
+  const end = nx && nx.start !== undefined && nx.start !== null ? Number(nx.start) : Infinity;
+  return {start: start, end: end};
+}
+function audTotal(){
+  const el = audEl();
+  const d = isFinite(audEnd) ? audEnd : (isFinite(el.duration) ? el.duration : 0);
+  return Math.max(0, d - audStart);
+}
+function audFmt(x){ x = Math.max(0, Math.round(x)); const m = Math.floor(x / 60), s = x % 60; return m + ":" + (s < 10 ? "0" : "") + s; }
+function audPaint(){
+  const bar = document.getElementById("audbar");
+  if (!bar) return;
+  if (!audTopic){ bar.hidden = true; return; }
+  const el = audEl();
+  bar.hidden = false;
+  document.getElementById("aud-ttl").textContent = audLabel || "شرح";
+  document.getElementById("aud-play").textContent = el.paused ? "▶" : "⏸";
+  const total = audTotal();
+  const done = Math.min(total, Math.max(0, (el.currentTime || 0) - audStart));
+  document.getElementById("aud-fill").style.width = (total ? Math.min(100, done / total * 100) : 0) + "%";
+  document.getElementById("aud-time").textContent = audFmt(done) + " / " + audFmt(total);
+}
+function audTick(){
+  const el = audEl();
+  if (!audTopic) return;
+  if (isFinite(audEnd) && el.currentTime >= audEnd - 0.05){
+    el.pause();
+    try{ el.currentTime = audEnd; }catch(e){}
+  }
+  audPaint();
+}
+function audPlayTopic(tid){
+  const t = topics().filter(x => x.id === tid)[0];
+  if (!t){ toast("الجزئية دي مش في المادة الحالية"); return; }
+  const src = AUDIO[t.session];
+  if (!src){ toast("مفيش صوت للمحاضرة دي لسه"); return; }
+  const el = audEl();
+  if (audTopic === tid && !el.paused){ el.pause(); audPaint(); return; }
+  const sec = audSection(t);
+  audStart = sec.start; audEnd = sec.end;
+  if (el.getAttribute("data-src") !== src){
+    el.setAttribute("data-src", src);
+    el.src = src;
+  }
+  audTopic = tid;
+  audLabel = "S" + String(t.session || "").replace(/^s/i, "") + " · " + t.name;
+  const seek = () => { try{ el.currentTime = audStart; }catch(e){} audPaint(); };
+  if (el.readyState >= 1) seek();
+  else el.addEventListener("loadedmetadata", seek, {once: true});
+  const pr = el.play();
+  if (pr && pr.catch) pr.catch(() => toast("الصوت مش راضي يشتغل — دوس ▶ تاني"));
+  audPaint();
+}
+function audStop(){
+  const el = audEl();
+  el.pause();
+  audTopic = null;
+  const bar = document.getElementById("audbar");
+  if (bar) bar.hidden = true;
+}
+document.addEventListener("click", e => {
+  const b = e.target.closest("[data-aud]");
+  if (b){ audPlayTopic(b.dataset.aud); return; }
+});
+document.getElementById("aud-play").addEventListener("click", () => {
+  const el = audEl();
+  if (!audTopic) return;
+  if (el.paused){ el.play().catch(() => {}); } else el.pause();
+  audPaint();
+});
+document.getElementById("aud-x").addEventListener("click", audStop);
+document.getElementById("aud-bar").addEventListener("click", e => {
+  if (!audTopic) return;
+  const el = audEl();
+  const r = e.currentTarget.getBoundingClientRect();
+  const total = audTotal();
+  if (!total) return;
+  const ratio = Math.min(1, Math.max(0, (e.clientX - r.left) / r.width));
+  try{ el.currentTime = audStart + ratio * total; }catch(err){}
+  audPaint();
+});
+function renderAudRow(){
+  const box = document.getElementById("audrow");
+  if (!box) return;
+  const pad2 = n => (n < 10 ? "0" + n : String(n));
+  const tps = topics().filter(t => AUDIO[t.session]).sort((a, b) => (a.order || 0) - (b.order || 0));
+  if (!tps.length){ box.hidden = true; box.innerHTML = ""; return; }
+  box.hidden = false;
+  box.innerHTML = '<span class="audrowlbl">اسمع الشرح</span>' + tps.map(t =>
+    '<button class="audchip" type="button" data-aud="' + t.id + '">مجموعة ' + pad2(t.order) + ' · ▶</button>').join("");
+}
+
 /* ---------- drill setup ---------- */
 let drillTopic = null;
 let drillOrd = localStorage.getItem("vb_drill_order") || "seq";
