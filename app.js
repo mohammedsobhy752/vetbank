@@ -620,6 +620,9 @@ function loadBookTab(){
 }
 function setStab(st, keepFilters){
   stab = st;
+  const hdr0 = document.querySelector("header");
+  if (hdr0) hdr0.classList.remove("hdr-hide");
+  hdrLast = 0;
   if (st === "train") tab = 0;
   else if (st === "exams") tab = 1;
   renderSubjectTabs();
@@ -628,7 +631,17 @@ function setStab(st, keepFilters){
   document.body.classList.toggle("book", isBook);
   document.body.classList.toggle("report", st === "report");
   document.getElementById("btn-exam-year").style.display = st === "exams" ? "" : "none";
-  if (isBook){ renderAudRow(); loadBookTab(); saveUISoon(); return; }
+  if (isBook){
+    renderAudRow(); loadBookTab(); saveUISoon();
+    setTimeout(() => {
+      const w = document.getElementById("bk-scroll");
+      if (BK.doc && w && Math.abs((BK.builtFor || 0) - w.clientWidth) > 6){
+        const k = BK.current;
+        bkBuild().then(() => bkGo(k, true));
+      }
+    }, 220);
+    return;
+  }
   if (!keepFilters){ partFilter = "all"; topicFilter = "all"; }
   rerender();
   if (!keepFilters) window.scrollTo(0, 0);
@@ -925,8 +938,9 @@ async function bkBuild(){
   const wrap = document.getElementById("bk-scroll");
   const p1 = await BK.doc.getPage(1);
   const base = p1.getViewport({scale: 1});
-  const avail = Math.max(280, (wrap.clientWidth || 360) - 14);
+  const avail = Math.max(280, (wrap.clientWidth || window.innerWidth || 360) - 4);
   BK.scale = (avail / base.width) * BK.zoom;
+  BK.builtFor = wrap.clientWidth || 0;
   BK.pageW = Math.floor(base.width * BK.scale);
   BK.pageH = Math.floor(base.height * BK.scale);
   const box = bkBox();
@@ -1017,6 +1031,18 @@ function bkZoom(d){
   bkBuild().then(() => bkGo(keep, true));
 }
 document.getElementById("bk-scroll").addEventListener("scroll", bkTrack, {passive: true});
+
+/* clean reading: hide the top header while scrolling down, bring it back on scroll up */
+let hdrLast = 0;
+function hdrToggle(y){
+  const hdr = document.querySelector("header");
+  if (!hdr) return;
+  if (y > hdrLast + 8 && y > 70) hdr.classList.add("hdr-hide");
+  else if (y < hdrLast - 8 || y <= 40) hdr.classList.remove("hdr-hide");
+  hdrLast = y;
+}
+document.getElementById("bk-scroll").addEventListener("scroll", e => hdrToggle(e.target.scrollTop), {passive: true});
+window.addEventListener("scroll", () => { if (stab === "train") hdrToggle(window.scrollY || 0); }, {passive: true});
 
 /* ---------- select a word in the book: pronounce + translate ---------- */
 const SELP = {txt: ""};
@@ -1180,7 +1206,11 @@ $("#btn-weak").addEventListener("click", () => {
   startExamPool(pool, Math.max(5, pool.length), ranked.length === 1 ? "أضعف جزء" : "أضعف " + ranked.length + " أجزاء");
 });
 /* ---------- audio: listen to the lecture explanation ---------- */
-const AUDIO = { s1: "audio/s1.m4a" };
+const AUDIO = {
+  s1: "audio/s1.m4a", s2: "audio/s2.m4a", s3: "audio/s3.m4a", s4: "audio/s4.m4a",
+  s5: "audio/s5.m4a", s6: "audio/s6.m4a", s7: "audio/s7.m4a", s8: "audio/s8.m4a",
+  s9: "audio/s9.m4a", s10: "audio/s10.m4a", s11: "audio/s11.m4a"
+};
 let aud = null, audTopic = null, audStart = 0, audEnd = Infinity, audLabel = "";
 function audEl(){
   if (!aud){

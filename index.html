@@ -17,6 +17,8 @@
   body{padding-bottom:40px}
   header{position:sticky; top:0; z-index:20; background:rgba(15,18,22,.97);
     border-bottom:1px solid var(--line); padding:10px 12px 8px; backdrop-filter:blur(6px)}
+  header{transition:transform .24s ease, opacity .24s ease}
+  header.hdr-hide{transform:translateY(-102%); opacity:0; pointer-events:none}
   h1{font-size:16px; margin:0 0 6px; font-weight:700; letter-spacing:0}
   h1 span{color:var(--gold)}
   .stats{display:grid; grid-template-columns:repeat(5,1fr); gap:4px; margin-bottom:8px;
