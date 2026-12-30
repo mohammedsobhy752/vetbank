@@ -526,6 +526,51 @@ function renderHome(){
   }).join("");
   box.querySelectorAll(".subjcard").forEach(b => b.addEventListener("click", () => openSubject(b.dataset.subject)));
 }
+/* ---------- remember where you were (refresh restores it) ---------- */
+const UI_PREFIX = "vb_ui_";
+function uiKey(){ return UI_PREFIX + subject; }
+function saveUI(){
+  try{
+    localStorage.setItem(uiKey(), JSON.stringify({
+      stab: stab, partFilter: partFilter, topicFilter: topicFilter, filter: filter,
+      scroll: Math.round(window.scrollY || 0), bk: (stab === "book" ? BK.page : null), t: Date.now()
+    }));
+  }catch(e){}
+}
+let uiTimer = null;
+function saveUISoon(){ clearTimeout(uiTimer); uiTimer = setTimeout(saveUI, 250); }
+window.addEventListener("scroll", saveUISoon, {passive: true});
+window.addEventListener("beforeunload", saveUI);
+function clearOtherUI(){
+  Object.keys(localStorage).forEach(k => {
+    if (k.indexOf(UI_PREFIX) === 0 && k !== uiKey()){ try{ localStorage.removeItem(k); }catch(e){} }
+  });
+}
+function restoreScroll(y){
+  if (!y) return;
+  let guard = 0;
+  while (document.documentElement.scrollHeight < y + window.innerHeight){
+    const more = document.getElementById("more");
+    if (!more || guard++ > 80) break;
+    more.click();
+  }
+  window.scrollTo(0, y);
+}
+function restoreUI(){
+  let st = null;
+  try{ st = JSON.parse(localStorage.getItem(uiKey()) || "null"); }catch(e){ st = null; }
+  clearOtherUI();
+  if (!st) return;
+  if (st.partFilter && st.partFilter !== "all" && parts().some(x => x.id === st.partFilter)) partFilter = st.partFilter;
+  if (st.topicFilter && st.topicFilter !== "all" && topics().some(x => x.id === st.topicFilter)) topicFilter = st.topicFilter;
+  filter = (st.filter === "wrong" || st.filter === "unanswered") ? st.filter : "all";
+  document.querySelectorAll(".chip[data-filter]").forEach(c => c.classList.toggle("on", c.dataset.filter === filter));
+  const want = st.stab === "exams" || st.stab === "report" || st.stab === "book" ? st.stab : "train";
+  if (want === "book" && st.bk) BK.page = st.bk;
+  if (want === "train"){ rerender(); }
+  else setStab(want, true);
+  restoreScroll(st.scroll || 0);
+}
 function openSubject(id){
   subject = id; stab = "train"; tab = 0;
   partFilter = "all"; topicFilter = "all"; filter = "all";
@@ -539,6 +584,7 @@ function openSubject(id){
   renderSubjectTabs();
   rerender();
   window.scrollTo(0, 0);
+  restoreUI();
 }
 function goHome(){
   setView("home");
@@ -562,7 +608,7 @@ function loadBookTab(){
   if (pdf){ bkLoad(pdf, BK.page || 1); setTimeout(() => bkRender(), 80); }
   else { bkLoad(null); }
 }
-function setStab(st){
+function setStab(st, keepFilters){
   stab = st;
   if (st === "train") tab = 0;
   else if (st === "exams") tab = 1;
@@ -572,19 +618,21 @@ function setStab(st){
   document.body.classList.toggle("book", isBook);
   document.body.classList.toggle("report", st === "report");
   document.getElementById("btn-exam-year").style.display = st === "exams" ? "" : "none";
-  if (isBook){ loadBookTab(); return; }
-  partFilter = "all"; topicFilter = "all";
+  if (isBook){ loadBookTab(); saveUISoon(); return; }
+  if (!keepFilters){ partFilter = "all"; topicFilter = "all"; }
   rerender();
-  window.scrollTo(0, 0);
+  if (!keepFilters) window.scrollTo(0, 0);
+  saveUISoon();
 }
 $("#btn-back").addEventListener("click", goHome);
 document.querySelectorAll(".chip[data-filter]").forEach(c => c.addEventListener("click", () => {
   filter = c.dataset.filter;
   document.querySelectorAll(".chip[data-filter]").forEach(x => x.classList.toggle("on", x === c));
   rerender();
+  saveUI();
 }));
-$("#partsel").addEventListener("change", e => { partFilter = e.target.value; topicFilter = "all"; rerender(); });
-$("#topicsel").addEventListener("change", e => { topicFilter = e.target.value; rerender(); });
+$("#partsel").addEventListener("change", e => { partFilter = e.target.value; topicFilter = "all"; rerender(); saveUI(); });
+$("#topicsel").addEventListener("change", e => { topicFilter = e.target.value; rerender(); saveUI(); });
 
 /* ---------- reset ---------- */
 let resetTarget = "all";
