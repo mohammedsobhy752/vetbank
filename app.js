@@ -236,7 +236,7 @@ function card(it, num){
     (it.t === "E" ? '<div class="marks"><button class="mk right" type="button" data-self="1">Got it right</button>' +
       '<button class="mk wrong" type="button" data-self="0">Missed it</button></div>' : '') +
     '<div class="qacts">' +
-      (hasBook() && (it.bk || it.bp) ? '<button class="qact book" type="button" data-book="' + (it.bk || it.bp) + '">افتح الكتاب · ص ' + (it.bk || it.bp) + '</button>' : '') +
+      (hasBook() && bookPage(it) ? '<button class="qact book" type="button" data-book="' + bookPage(it) + '">افتح الكتاب · ص ' + bookPage(it) + '</button>' : '') +
       '<button class="qact gem" type="button" data-gem="' + esc(it.id) + '">اشرح بـGemini</button>' +
       '<button class="qact wa" type="button" data-wa="' + esc(it.id) + '">اشرح على واتساب</button>' +
     '</div>' +
@@ -496,7 +496,13 @@ const SUBJECT_META = {
 let stab = "train";
 function hasStory(){ return subject === "anat"; }
 const BOOKS = { anat: "anatomy-book.pdf", hist: "histology-book.pdf" };
-const BOOK_DL = { hist: 1 };
+const BOOK_DL = { anat: 1, hist: 1 };
+function bookPage(it){
+  if (it.bk) return it.bk;
+  const map = window.ANAT_BK || {};
+  if (map[it.id]) return map[it.id];
+  return it.bp || null;
+}
 function hasBook(){ return !!BOOKS[subject]; }
 function subjectTabList(){
   const out = [{id: "train", label: "التدريب"}];
