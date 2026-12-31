@@ -985,8 +985,8 @@ async function bkLoad(url, page){
   }
 }
 
-let FIT = "page";
-try{ FIT = localStorage.getItem("vb_fit") || "page"; }catch(e){}
+let FIT = "width";
+try{ FIT = localStorage.getItem("vb_fit") || "width"; }catch(e){}
 function bkAvail(){
   const wrap = document.getElementById("bk-scroll");
   if (!wrap) return {w: 320, h: 480};
