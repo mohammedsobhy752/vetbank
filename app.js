@@ -169,7 +169,7 @@ function topicHead(tid){
     '<div class="tacts">' +
       (AUDIO[(topics().filter(x => x.id === tid)[0] || {}).session] ? '<button class="tbtn" type="button" data-aud="' + tid + '">اسمع الشرح ▶</button>' : '') +
       '<button class="tbtn" type="button" data-drill="' + tid + '">دريل 10 أسئلة</button>' +
-      (studyBtn(t) || '<button class="tbtn ghost" type="button" disabled>ذاكر الجزء</button>') +
+      (studyBtn(t) || (hasStory() ? '<button class="tbtn ghost" type="button" disabled>ذاكر الجزء</button>' : '')) +
     '</div>';
   return d;
 }
@@ -802,13 +802,19 @@ function focusSentence(t, st){
   if (t.start !== undefined && t.start !== null) return 'ذاكر من ' + mmss(t.start) + ' في فيديو S' + ses + ' ' + drill;
   return 'اعمل دريل ١٠ على المجموعة';
 }
+function sesTag(s){
+  const raw = String(s || '');
+  const m = raw.match(/^([A-Za-z]*)(\d+)$/);
+  if (!m) return raw.toUpperCase();
+  return (m[1] ? m[1].toUpperCase() : 'S') + String(Number(m[2]));
+}
 function focusRow(t, st){
-  const ses = String(t.session || '').replace(/^s/i, '');
+  const ses = sesTag(t.session);
   const pad = n => (n < 10 ? "0" + n : String(n));
   const pct = st.pct === null ? "—" : st.pct + "%";
   const hasYears = (DATA[subject].tabs[1] || {items: []}).items.some(x => x.p === t.session);
   return '<div class="frow">' +
-    '<div class="ft"><bdi>' + esc('S' + ses + ' · مجموعة ' + pad(t.order)) + '</bdi> · ' + esc(t.name) + '</div>' +
+    '<div class="ft"><bdi>' + esc(ses + ' · مجموعة ' + pad(t.order)) + '</bdi> · ' + esc(t.name) + '</div>' +
     '<div class="fm"><bdi class="fp">' + pct + '</bdi> على <bdi>' + st.ans + '</bdi> من <bdi>' + st.n + '</bdi> · ' +
       (st.wrong ? '<bdi class="fw">' + st.wrong + ' غلط</bdi>' : '<bdi class="fw ok">مفيش غلط</bdi>') + '</div>' +
     '<div class="fs">' + esc(focusSentence(t, st)) + '</div>' +
