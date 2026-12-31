@@ -483,20 +483,23 @@
     padding:6px 12px; font-size:12px; font-weight:700; text-decoration:none; white-space:nowrap; margin-inline-start:8px}
   .bookbar2 a.bkdl:hover{background:#1d3a2a}
   @media (max-width:560px){
-    body.hasdl .bookbar2{flex-wrap:wrap; gap:8px; padding:8px 10px}
-    body.hasdl .bookbar2 b{display:none}
-    body.hasdl .bkdl{order:1; margin-inline-start:0}
-    body.hasdl .bkclose{order:2; margin-inline-start:auto}
-    body.hasdl .booknav{order:3; width:100%; margin-inline-start:0; justify-content:space-between}
-    body.hasdl #bk-scroll{height:calc(100vh - 205px)}
+    body.book .bookbar2{flex-wrap:wrap; gap:8px; padding:8px 10px}
+    body.book .bookbar2 b{display:none}
+    body.book .bkdl{order:1; margin-inline-start:0}
+    body.book .bkclose{order:2; margin-inline-start:auto}
+    body.book .booknav{order:3; width:100%; margin-inline-start:0; justify-content:space-between}
+    body.book .booknav input{width:44px}
   }
   .booknav button{background:var(--card2); border:1px solid var(--line); color:var(--txt); border-radius:8px;
     min-width:32px; height:30px; font-family:inherit; font-size:14px; font-weight:700; cursor:pointer}
   .booknav button:hover{border-color:var(--gold); color:var(--gold)}
+  .booknav button#bk-fit{font-size:11.5px; padding:0 8px; white-space:nowrap}
+  .booknav button#bk-fit.on{border-color:var(--gold); color:var(--gold); background:#221c0e}
   .booknav input{width:52px; height:30px; text-align:center; background:#12171d; border:1px solid var(--line);
     border-radius:8px; color:var(--txt); font-family:inherit; font-size:12.5px}
   .booknav span{font-size:11.5px; color:var(--mut)}
-  #bk-scroll{overflow:auto; -webkit-overflow-scrolling:touch; height:calc(100vh - 190px); background:#2a2f36; padding:2px 0 20px}
+  body.book header{display:none}
+  #bk-scroll{overflow:auto; -webkit-overflow-scrolling:touch; height:calc(100vh - 190px); background:#2a2f36; padding:0}
   #bk-canvas{display:block; margin:0 auto; background:#fff}
   .bookempty{padding:40px 16px; text-align:center; color:var(--mut); font-size:14px}
   .ans .full.ar{display:none; direction:rtl; text-align:right; unicode-bidi:plaintext;
@@ -604,6 +607,7 @@
       <button id="bk-next" type="button" title="التالي">›</button>
       <button id="bk-zout" type="button" title="تصغير">−</button>
       <button id="bk-zin" type="button" title="تكبير">+</button>
+      <button id="bk-fit" type="button" title="الصفحة كاملة — دوس تخليها بعرض الشاشة">⤢</button>
     </div>
     <a id="bk-dl" class="bkdl" href="#" download hidden>⬇ تنزيل الكتاب</a>
     <button id="bk-close" class="bkclose" type="button">✕ قفل الكتاب</button>

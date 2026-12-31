@@ -617,6 +617,7 @@ function goHome(){
   window.scrollTo(0, 0);
 }
 let bkResizeTimer = null;
+if (window.visualViewport) window.visualViewport.addEventListener("resize", () => { if (!document.getElementById("bookview").hidden) bkRelayoutSoon(); });
 window.addEventListener("resize", () => {
   if (document.getElementById("bookview").hidden) return;
   clearTimeout(bkResizeTimer);
@@ -628,6 +629,7 @@ function loadBookTab(){
   document.getElementById("bookview-title").textContent = "كتاب " + (m.name || "المادة");
   const nav = document.querySelector(".booknav");
   if (nav) nav.style.display = pdf ? "" : "none";
+  bkFitLabel();
   const dl = document.getElementById("bk-dl");
   const canDl = !!pdf && !!BOOK_DL[subject];
   if (dl){
@@ -983,13 +985,65 @@ async function bkLoad(url, page){
   }
 }
 
+let FIT = "page";
+try{ FIT = localStorage.getItem("vb_fit") || "page"; }catch(e){}
+function bkAvail(){
+  const wrap = document.getElementById("bk-scroll");
+  if (!wrap) return {w: 320, h: 480};
+  const bar = document.querySelector(".bookbar2");
+  const row = document.getElementById("audrow");
+  const ab = document.getElementById("audbar");
+  const vv = window.visualViewport;
+  const vh = (vv && vv.height) || window.innerHeight || document.documentElement.clientHeight;
+  let h = vh - (bar ? bar.offsetHeight : 0);
+  if (row && !row.hidden) h -= row.offsetHeight;
+  if (ab && !ab.hidden) h -= ab.offsetHeight;
+  h = Math.max(200, Math.round(h) - 2);
+  wrap.style.height = h + "px";
+  const w = Math.max(200, (wrap.clientWidth || window.innerWidth || 360) - 2);
+  return {w: w, h: h};
+}
+let bkRelayTimer = null;
+function bkRelayoutSoon(){
+  if (bkRelayTimer) return;
+  bkRelayTimer = setTimeout(() => {
+    bkRelayTimer = null;
+    if (stab !== "book" || !BK.doc) return;
+    const wrap = document.getElementById("bk-scroll");
+    if (!wrap) return;
+    const before = wrap.clientHeight;
+    const av = bkAvail();
+    if (Math.abs(av.h - before) > 8){
+      const keep = BK.current || 1;
+      bkBuild().then(() => bkGo(keep, true));
+    }
+  }, 220);
+}
+function bkFitLabel(){
+  const b = document.getElementById("bk-fit");
+  if (b){
+    b.textContent = FIT === "width" ? "⤢ صفحة كاملة" : "⤢ ملء العرض";
+    b.title = FIT === "width" ? "ملء العرض — دوس تخلي الصفحة كاملة" : "الصفحة كاملة — دوس تخليها بعرض الشاشة";
+    b.classList.toggle("on", FIT === "width");
+  }
+}
+function bkToggleFit(){
+  FIT = FIT === "width" ? "page" : "width";
+  try{ localStorage.setItem("vb_fit", FIT); }catch(e){}
+  bkFitLabel();
+  const keep = BK.current || 1;
+  bkBuild().then(() => bkGo(keep, true));
+}
+
 async function bkBuild(){
   if (!BK.doc) return;
   const wrap = document.getElementById("bk-scroll");
   const p1 = await BK.doc.getPage(1);
   const base = p1.getViewport({scale: 1});
-  const avail = Math.max(280, (wrap.clientWidth || window.innerWidth || 360) - 4);
-  BK.scale = (avail / base.width) * BK.zoom;
+  const av = bkAvail();
+  const fitW = av.w / base.width;
+  const fitH = (av.h - 12) / base.height;
+  BK.scale = (FIT === "width" ? fitW : Math.min(fitW, fitH)) * BK.zoom;
   BK.builtFor = wrap.clientWidth || 0;
   BK.pageW = Math.floor(base.width * BK.scale);
   BK.pageH = Math.floor(base.height * BK.scale);
@@ -1299,6 +1353,8 @@ document.getElementById("bk-prev").addEventListener("click", () => bkGo(BK.curre
 document.getElementById("bk-next").addEventListener("click", () => bkGo(BK.current + 1));
 document.getElementById("bk-page").addEventListener("change", e => bkGo(parseInt(e.target.value, 10) || 1));
 document.getElementById("bk-zin").addEventListener("click", () => bkZoom(0.25));
+const bkFitBtn = document.getElementById("bk-fit");
+if (bkFitBtn) bkFitBtn.addEventListener("click", bkToggleFit);
 document.getElementById("bk-zout").addEventListener("click", () => bkZoom(-0.25));
 document.addEventListener("click", e => {
   const b = e.target.closest("[data-book]");
@@ -1484,6 +1540,7 @@ function audPaint(){
     }
     playBtn.style.display = "";
     bar.hidden = true;
+    if (stab === "book") bkRelayoutSoon();
     return;
   }
   playBtn.style.display = "";
@@ -1505,6 +1562,7 @@ function audPaint(){
     sw.hidden = !can;
     if (can) sw.textContent = "انتقل لشرح الجزئية دي ▶";
   }
+  if (stab === "book") bkRelayoutSoon();
 }
 function audTick(){
   const el = audEl();
