@@ -484,11 +484,11 @@
   .bookbar2 a.bkdl:hover{background:#1d3a2a}
   @media (max-width:560px){
     body.hasdl .bookbar2{flex-wrap:wrap; gap:8px; padding:8px 10px}
-    body.hasdl .bookbar2 b{order:1}
-    body.hasdl .bkdl{order:2}
-    body.hasdl .bkclose{order:2}
+    body.hasdl .bookbar2 b{display:none}
+    body.hasdl .bkdl{order:1; margin-inline-start:0}
+    body.hasdl .bkclose{order:2; margin-inline-start:auto}
     body.hasdl .booknav{order:3; width:100%; margin-inline-start:0; justify-content:space-between}
-    body.hasdl #bk-scroll{height:calc(100vh - 232px)}
+    body.hasdl #bk-scroll{height:calc(100vh - 205px)}
   }
   .booknav button{background:var(--card2); border:1px solid var(--line); color:var(--txt); border-radius:8px;
     min-width:32px; height:30px; font-family:inherit; font-size:14px; font-weight:700; cursor:pointer}
