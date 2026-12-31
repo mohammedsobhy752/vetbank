@@ -496,6 +496,7 @@ const SUBJECT_META = {
 let stab = "train";
 function hasStory(){ return subject === "anat"; }
 const BOOKS = { anat: "anatomy-book.pdf", hist: "histology-book.pdf" };
+const BOOK_DL = { hist: 1 };
 function hasBook(){ return !!BOOKS[subject]; }
 function subjectTabList(){
   const out = [{id: "train", label: "التدريب"}];
@@ -621,6 +622,13 @@ function loadBookTab(){
   document.getElementById("bookview-title").textContent = "كتاب " + (m.name || "المادة");
   const nav = document.querySelector(".booknav");
   if (nav) nav.style.display = pdf ? "" : "none";
+  const dl = document.getElementById("bk-dl");
+  const canDl = !!pdf && !!BOOK_DL[subject];
+  if (dl){
+    dl.hidden = !canDl;
+    if (canDl){ dl.href = pdf; dl.setAttribute("download", "VetBank-" + (m.en || "Book") + ".pdf"); }
+  }
+  document.body.classList.toggle("hasdl", canDl);
   if (pdf){ bkLoad(pdf, BK.current || 1); }
   else {
     const empty = document.getElementById("bookempty");

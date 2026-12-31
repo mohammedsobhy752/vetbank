@@ -479,6 +479,17 @@
   .bkclose{background:#2a1f1f; border:1px solid #5a3230; color:var(--red); border-radius:9px;
     padding:6px 12px; font-family:inherit; font-size:12px; font-weight:700; cursor:pointer; margin-inline-start:8px}
   .bkclose:hover{background:#3a2424}
+  .bookbar2 a.bkdl{background:#16281f; border:1px solid #2f5a42; color:#8fe0b8; border-radius:9px;
+    padding:6px 12px; font-size:12px; font-weight:700; text-decoration:none; white-space:nowrap; margin-inline-start:8px}
+  .bookbar2 a.bkdl:hover{background:#1d3a2a}
+  @media (max-width:560px){
+    body.hasdl .bookbar2{flex-wrap:wrap; gap:8px; padding:8px 10px}
+    body.hasdl .bookbar2 b{order:1}
+    body.hasdl .bkdl{order:2}
+    body.hasdl .bkclose{order:2}
+    body.hasdl .booknav{order:3; width:100%; margin-inline-start:0; justify-content:space-between}
+    body.hasdl #bk-scroll{height:calc(100vh - 232px)}
+  }
   .booknav button{background:var(--card2); border:1px solid var(--line); color:var(--txt); border-radius:8px;
     min-width:32px; height:30px; font-family:inherit; font-size:14px; font-weight:700; cursor:pointer}
   .booknav button:hover{border-color:var(--gold); color:var(--gold)}
@@ -594,6 +605,7 @@
       <button id="bk-zout" type="button" title="تصغير">−</button>
       <button id="bk-zin" type="button" title="تكبير">+</button>
     </div>
+    <a id="bk-dl" class="bkdl" href="#" download hidden>⬇ تنزيل الكتاب</a>
     <button id="bk-close" class="bkclose" type="button">✕ قفل الكتاب</button>
   </div>
   <div id="audrow" hidden></div>
