@@ -236,7 +236,7 @@ function card(it, num){
     (it.t === "E" ? '<div class="marks"><button class="mk right" type="button" data-self="1">Got it right</button>' +
       '<button class="mk wrong" type="button" data-self="0">Missed it</button></div>' : '') +
     '<div class="qacts">' +
-      (it.bp && hasBook() ? '<button class="qact book" type="button" data-book="' + it.bp + '">افتح الكتاب · ص ' + it.bp + '</button>' : '') +
+      (hasBook() && (it.bk || it.bp) ? '<button class="qact book" type="button" data-book="' + (it.bk || it.bp) + '">افتح الكتاب · ص ' + (it.bk || it.bp) + '</button>' : '') +
       '<button class="qact gem" type="button" data-gem="' + esc(it.id) + '">اشرح بـGemini</button>' +
       '<button class="qact wa" type="button" data-wa="' + esc(it.id) + '">اشرح على واتساب</button>' +
     '</div>' +
@@ -495,7 +495,8 @@ const SUBJECT_META = {
 };
 let stab = "train";
 function hasStory(){ return subject === "anat"; }
-function hasBook(){ return subject === "anat"; }
+const BOOKS = { anat: "anatomy-book.pdf", hist: "histology-book.pdf" };
+function hasBook(){ return !!BOOKS[subject]; }
 function subjectTabList(){
   const out = [{id: "train", label: "التدريب"}];
   if (DATA[subject].tabs[1]) out.push({id: "exams", label: "الامتحانات"});
@@ -615,7 +616,7 @@ window.addEventListener("resize", () => {
   bkResizeTimer = setTimeout(() => { const k = BK.current; bkBuild().then(() => bkGo(k, true)); }, 250);
 });
 function loadBookTab(){
-  const pdf = subject === "anat" ? "anatomy-book.pdf" : null;
+  const pdf = BOOKS[subject] || null;
   const m = SUBJECT_META[subject] || {};
   document.getElementById("bookview-title").textContent = "كتاب " + (m.name || "المادة");
   const nav = document.querySelector(".booknav");
@@ -1281,7 +1282,7 @@ document.addEventListener("click", e => {
   if (!b) return;
   const pg = parseInt(b.dataset.book, 10) || 1;
   setStab("book");
-  bkLoad("anatomy-book.pdf", pg);
+  bkLoad(BOOKS[subject] || "anatomy-book.pdf", pg);
 });
 
 /* ---------- exam mode ---------- */
@@ -1358,6 +1359,7 @@ async function loadCancelled(){
   return CANCELLED;
 }
 function cancelledFor(p){
+  if (subject !== "anat") return null;
   const rs = CANCELLED || [];
   for (let i = 0; i < rs.length; i++){
     if (p >= rs[i].from && p <= rs[i].to) return rs[i];
