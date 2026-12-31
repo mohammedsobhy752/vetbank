@@ -223,7 +223,7 @@ function card(it, num){
     '</div></div>';
   if (it.exams) body += '<div class="examrow">' + esc(it.exams) + '</div>';
   if (it.sec && subject === "chem") body += '<div class="examrow">Section ' + esc(it.sec) + '</div>';
-  if (it.src && subject === "anat") body += '<div class="examrow">' + esc(it.src) + '</div>';
+  if (it.src && subject !== "chem") body += '<div class="examrow">' + esc(it.src) + '</div>';
 
   if (it.t === "M") body += '<div class="optwrap"><div class="opts">' +
       it.opts.map((o,i) => '<button class="opt" type="button" data-i="' + i + '">' + esc(o) + '</button>').join("") + '</div></div>';
@@ -236,7 +236,7 @@ function card(it, num){
     (it.t === "E" ? '<div class="marks"><button class="mk right" type="button" data-self="1">Got it right</button>' +
       '<button class="mk wrong" type="button" data-self="0">Missed it</button></div>' : '') +
     '<div class="qacts">' +
-      (it.bp && subject === "anat" ? '<button class="qact book" type="button" data-book="' + it.bp + '">افتح الكتاب · ص ' + it.bp + '</button>' : '') +
+      (it.bp && hasBook() ? '<button class="qact book" type="button" data-book="' + it.bp + '">افتح الكتاب · ص ' + it.bp + '</button>' : '') +
       '<button class="qact gem" type="button" data-gem="' + esc(it.id) + '">اشرح بـGemini</button>' +
       '<button class="qact wa" type="button" data-wa="' + esc(it.id) + '">اشرح على واتساب</button>' +
     '</div>' +
@@ -487,18 +487,20 @@ const SUBJECT_META = {
     sub: "11 جلسة · مجموعات وفيديو وكتاب",
     icon: '<svg viewBox="0 0 24 24"><path d="M8 3c-2 0-3 1.4-3 3.2 0 1 .3 1.7.3 2.6 0 1.3-.8 2-1.4 3.2-.5 1-.6 2.4.4 3.3.8.7 1.7.6 2.2 1.5.4.8.3 1.9 1.1 2.6.9.8 2.4.6 3-.4"/><path d="M16 3c2 0 3 1.4 3 3.2 0 1-.3 1.7-.3 2.6 0 1.3.8 2 1.4 3.2.5 1 .6 2.4-.4 3.3-.8.7-1.7.6-2.2 1.5-.4.8-.3 1.9-1.1 2.6-.9.8-2.4.6-3-.4"/><path d="M12 3v18"/></svg>' },
   hist: { name: "الهيستولوجي", en: "Histology", color: "#8fc7ff",
-    sub: "الأسئلة لسه هتنزل",
+    sub: "9 محاضرات · بنك أسئلة كامل",
     icon: '<svg viewBox="0 0 24 24"><path d="M6 20l4-4"/><path d="M14 4l6 6"/><circle cx="9" cy="15" r="4"/><path d="M4 20l2-2"/><path d="M13 5l6 6"/><circle cx="16.5" cy="7.5" r="2.5"/></svg>' },
   chem: { name: "الكيمستري", en: "Chemistry", color: "#8fe0b8",
     sub: "عضوية وفيزيائية",
     icon: '<svg viewBox="0 0 24 24"><path d="M9 3h6"/><path d="M10 3v5.5L5.5 17a2.5 2.5 0 0 0 2.2 3.5h8.6a2.5 2.5 0 0 0 2.2-3.5L14 8.5V3"/><path d="M7 14h10"/></svg>' }
 };
 let stab = "train";
+function hasStory(){ return subject === "anat"; }
+function hasBook(){ return subject === "anat"; }
 function subjectTabList(){
   const out = [{id: "train", label: "التدريب"}];
   if (DATA[subject].tabs[1]) out.push({id: "exams", label: "الامتحانات"});
   out.push({id: "report", label: "تقريري"});
-  out.push({id: "story", label: "حكاية السيشن"});
+  if (hasStory()) out.push({id: "story", label: "حكاية السيشن"});
   out.push({id: "book", label: "كتاب المادة"});
   return out;
 }
@@ -572,7 +574,7 @@ function restoreUI(){
   if (st.topicFilter && st.topicFilter !== "all" && topics().some(x => x.id === st.topicFilter)) topicFilter = st.topicFilter;
   filter = (st.filter === "wrong" || st.filter === "unanswered") ? st.filter : "all";
   document.querySelectorAll(".chip[data-filter]").forEach(c => c.classList.toggle("on", c.dataset.filter === filter));
-  const want = st.stab === "exams" || st.stab === "report" || st.stab === "book" || st.stab === "story" ? st.stab : "train";
+  const want = st.stab === "exams" || st.stab === "report" || st.stab === "book" || (st.stab === "story" && hasStory()) ? st.stab : "train";
   if (want === "book"){
     if (st.bkPage) BK.current = st.bkPage;
     if (st.bkScroll !== undefined && st.bkScroll !== null) BK.pendingScroll = st.bkScroll;
@@ -616,10 +618,17 @@ function loadBookTab(){
   const pdf = subject === "anat" ? "anatomy-book.pdf" : null;
   const m = SUBJECT_META[subject] || {};
   document.getElementById("bookview-title").textContent = "كتاب " + (m.name || "المادة");
+  const nav = document.querySelector(".booknav");
+  if (nav) nav.style.display = pdf ? "" : "none";
   if (pdf){ bkLoad(pdf, BK.current || 1); }
-  else { bkLoad(null); }
+  else {
+    const empty = document.getElementById("bookempty");
+    if (empty) empty.textContent = "كتاب " + (m.name || "المادة") + " قريبًا — لسه مش مرفوع على الموقع.";
+    bkLoad(null);
+  }
 }
 function setStab(st, keepFilters){
+  if (st === "story" && !hasStory()) st = "train";
   stab = st;
   const hdr0 = document.querySelector("header");
   if (hdr0) hdr0.classList.remove("hdr-hide");
