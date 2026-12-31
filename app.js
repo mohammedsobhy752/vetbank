@@ -933,23 +933,32 @@ function bkBox(){ return document.getElementById("bk-pages"); }
 function bkPageEls(){ return [].slice.call(document.querySelectorAll("#bk-pages .bkpage")); }
 function bkPageEl(n){ return document.querySelector('#bk-pages .bkpage[data-page="' + n + '"]'); }
 
+let bkSeq = 0;
 async function bkLoad(url, page){
+  const seq = ++bkSeq;
+  const want = page || BK.current || 1;
   const scroll = document.getElementById("bk-scroll");
   const empty = document.getElementById("bookempty");
   if (!url){ scroll.hidden = true; empty.hidden = false; return; }
   scroll.hidden = false; empty.hidden = true;
   if (BK.url === url && BK.doc){
     await bkBuild();
-    bkGo(page || BK.current || 1, true);
+    if (seq !== bkSeq) return;
+    bkGo(want, true);
   } else {
     BK.url = url; BK.doc = null; BK.total = 0;
-    try{ BK.doc = await pdfjsLib.getDocument(url).promise; BK.total = BK.doc.numPages; }
-    catch(e){ empty.hidden = false; empty.textContent = "مقدرتش أحمّل الكتاب."; scroll.hidden = true; return; }
+    let doc = null;
+    try{ doc = await pdfjsLib.getDocument(url).promise; }
+    catch(e){ if (seq === bkSeq){ empty.hidden = false; empty.textContent = "مقدرتش أحمّل الكتاب."; scroll.hidden = true; } return; }
+    if (seq !== bkSeq) return;
+    BK.doc = doc; BK.total = doc.numPages;
     document.getElementById("bk-total").textContent = "/ " + BK.total;
     await loadPageMap();
     await loadCancelled();
+    if (seq !== bkSeq) return;
     await bkBuild();
-    bkGo(page || 1, true);
+    if (seq !== bkSeq) return;
+    bkGo(want, true);
   }
   bkStartTick();
   audFollow();
