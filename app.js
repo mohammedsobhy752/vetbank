@@ -522,7 +522,7 @@ function subjectTabList(){
   out.push({id: "report", label: "تقريري"});
   if (hasStory()) out.push({id: "story", label: "حكاية السيشن"});
   if (hasBook()) out.push({id: "book", label: "الكتاب"});
-  if (hasStoryBookTab()) out.push({id: "stories", label: "المنهج في قصص"});
+  if (hasStoryBookTab()) out.push({id: "stories", label: "القصص"});
   return out;
 }
 function renderSubjectTabs(){
@@ -641,7 +641,7 @@ function loadBookTab(){
   const isStories = (bkKind === "stories");
   const pdf = isStories ? (STORY_BOOKS[subject] || null) : (BOOKS[subject] || null);
   document.getElementById("bookview-title").textContent = isStories
-    ? ("المنهج في قصص — " + (m.name || "المادة"))
+    ? ("القصص — " + (m.name || "المادة"))
     : ("كتاب " + (m.name || "المادة"));
   const nav = document.querySelector(".booknav");
   if (nav) nav.style.display = pdf ? "" : "none";
