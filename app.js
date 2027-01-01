@@ -1162,6 +1162,50 @@ function bkZoom(d){
 }
 document.getElementById("bk-scroll").addEventListener("scroll", bkTrack, {passive: true});
 
+/* pinch to zoom the book page, with the fingers, then re-render sharp */
+let pz = null;
+function pzDist(t){ return Math.hypot(t[0].clientX - t[1].clientX, t[0].clientY - t[1].clientY) || 1; }
+function pzMid(t){ return {x: (t[0].clientX + t[1].clientX) / 2, y: (t[0].clientY + t[1].clientY) / 2}; }
+(function(){
+  const wrap = document.getElementById("bk-scroll");
+  if (!wrap) return;
+  wrap.addEventListener("touchstart", e => {
+    if (e.touches.length !== 2 || !BK.doc) return;
+    const r = wrap.getBoundingClientRect();
+    const mid = pzMid(e.touches);
+    pz = {d0: pzDist(e.touches), s: 1, z0: BK.zoom, l: r.left, t: r.top,
+          ox: mid.x - r.left, oy: mid.y - r.top, sl: wrap.scrollLeft, st: wrap.scrollTop,
+          box: document.getElementById("bk-pages")};
+    if (pz.box){ pz.box.style.transformOrigin = "0 0"; pz.box.style.willChange = "transform"; }
+  }, {passive: true});
+  wrap.addEventListener("touchmove", e => {
+    if (!pz || e.touches.length !== 2) return;
+    e.preventDefault();
+    const s = Math.max(0.4, Math.min(4, pzDist(e.touches) / pz.d0));
+    pz.s = s;
+    const m = pzMid(e.touches);
+    const cx = pz.sl + pz.ox, cy = pz.st + pz.oy;
+    const tx = (m.x - pz.l) - cx * s + pz.sl;
+    const ty = (m.y - pz.t) - cy * s + pz.st;
+    if (pz.box) pz.box.style.transform = "translate(" + tx.toFixed(1) + "px," + ty.toFixed(1) + "px) scale(" + s.toFixed(3) + ")";
+  }, {passive: false});
+  const finish = () => {
+    if (!pz) return;
+    const s = pz.s, z0 = pz.z0, box = pz.box;
+    pz = null;
+    if (box){ box.style.transform = ""; box.style.transformOrigin = ""; box.style.willChange = ""; }
+    const z = Math.max(1, Math.min(3, z0 * s));
+    if (Math.abs(z - BK.zoom) > 0.02){
+      BK.zoom = z;
+      const keep = bkCurrentPageFromViewport();
+      bkBuild().then(() => bkGo(keep, true));
+      toast("زوم " + Math.round(z * 100) + "%");
+    }
+  };
+  wrap.addEventListener("touchend", e => { if (!pz) return; if (e.touches.length < 2) finish(); }, {passive: true});
+  wrap.addEventListener("touchcancel", finish, {passive: true});
+})();
+
 /* clean reading: hide the top header while scrolling down, bring it back on scroll up */
 let hdrLast = 0;
 function hdrToggle(y){
