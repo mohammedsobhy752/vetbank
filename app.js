@@ -497,6 +497,18 @@ let stab = "train";
 function hasStory(){ return subject === "anat"; }
 const BOOKS = { anat: "anatomy-book.pdf", hist: "histology-book.pdf" };
 const BOOK_DL = { anat: 1, hist: 1 };
+const STORY_BOOKS = { hist: null };
+const STORY_DL = { hist: 0 };
+const BKPOS = { book: 1, stories: 1 };
+let bkKind = "book";
+function hasStoryBookTab(){ return Object.prototype.hasOwnProperty.call(STORY_BOOKS, subject); }
+function inBook(){ return stab === "book" || stab === "stories"; }
+function setBkKind(k){
+  if (bkKind === k) return;
+  BKPOS[bkKind] = BK.current || 1;
+  bkKind = k;
+  BK.current = BKPOS[k] || 1;
+}
 function bookPage(it){
   if (it.bk) return it.bk;
   const map = window.ANAT_BK || {};
@@ -509,7 +521,8 @@ function subjectTabList(){
   if (DATA[subject].tabs[1]) out.push({id: "exams", label: "الامتحانات"});
   out.push({id: "report", label: "تقريري"});
   if (hasStory()) out.push({id: "story", label: "حكاية السيشن"});
-  out.push({id: "book", label: "كتاب المادة"});
+  if (hasBook()) out.push({id: "book", label: "الكتاب"});
+  if (hasStoryBookTab()) out.push({id: "stories", label: "المنهج في قصص"});
   return out;
 }
 function renderSubjectTabs(){
@@ -549,8 +562,8 @@ function saveUI(){
     localStorage.setItem(uiKey(), JSON.stringify({
       stab: stab, partFilter: partFilter, topicFilter: topicFilter, filter: filter,
       scroll: Math.round(window.scrollY || 0),
-      bkPage: (stab === "book" ? BK.current : null),
-      bkScroll: (stab === "book" ? Math.round(BK.scroll || 0) : null), t: Date.now()
+      bkPage: (inBook() ? BK.current : null),
+      bkScroll: (inBook() ? Math.round(BK.scroll || 0) : null), t: Date.now()
     }));
   }catch(e){}
 }
@@ -582,8 +595,8 @@ function restoreUI(){
   if (st.topicFilter && st.topicFilter !== "all" && topics().some(x => x.id === st.topicFilter)) topicFilter = st.topicFilter;
   filter = (st.filter === "wrong" || st.filter === "unanswered") ? st.filter : "all";
   document.querySelectorAll(".chip[data-filter]").forEach(c => c.classList.toggle("on", c.dataset.filter === filter));
-  const want = st.stab === "exams" || st.stab === "report" || st.stab === "book" || (st.stab === "story" && hasStory()) ? st.stab : "train";
-  if (want === "book"){
+  const want = (st.stab === "exams" || st.stab === "report" || st.stab === "book" || st.stab === "stories" || (st.stab === "story" && hasStory())) ? st.stab : "train";
+  if (want === "book" || want === "stories"){
     if (st.bkPage) BK.current = st.bkPage;
     if (st.bkScroll !== undefined && st.bkScroll !== null) BK.pendingScroll = st.bkScroll;
   }
@@ -624,29 +637,40 @@ window.addEventListener("resize", () => {
   bkResizeTimer = setTimeout(() => { const k = BK.current; bkBuild().then(() => bkGo(k, true)); }, 250);
 });
 function loadBookTab(){
-  const pdf = BOOKS[subject] || null;
   const m = SUBJECT_META[subject] || {};
-  document.getElementById("bookview-title").textContent = "كتاب " + (m.name || "المادة");
+  const isStories = (bkKind === "stories");
+  const pdf = isStories ? (STORY_BOOKS[subject] || null) : (BOOKS[subject] || null);
+  document.getElementById("bookview-title").textContent = isStories
+    ? ("المنهج في قصص — " + (m.name || "المادة"))
+    : ("كتاب " + (m.name || "المادة"));
   const nav = document.querySelector(".booknav");
   if (nav) nav.style.display = pdf ? "" : "none";
   bkFitLabel();
   const dl = document.getElementById("bk-dl");
-  const canDl = !!pdf && !!BOOK_DL[subject];
+  const canDl = !!pdf && !!(isStories ? STORY_DL[subject] : BOOK_DL[subject]);
   if (dl){
     dl.hidden = !canDl;
-    if (canDl){ dl.href = pdf; dl.setAttribute("download", "VetBank-" + (m.en || "Book") + ".pdf"); }
+    if (canDl){
+      dl.href = pdf;
+      dl.setAttribute("download", "VetBank-" + (m.en || "Book") + (isStories ? "-Stories" : "") + ".pdf");
+    }
   }
   document.body.classList.toggle("hasdl", canDl);
   if (pdf){ bkLoad(pdf, BK.current || 1); }
   else {
     const empty = document.getElementById("bookempty");
-    if (empty) empty.textContent = "كتاب " + (m.name || "المادة") + " قريبًا — لسه مش مرفوع على الموقع.";
+    if (empty) empty.textContent = isStories
+      ? "النسخة القصصية لسه بتتجهّز — هتنزل هنا أول ما تخلص."
+      : "كتاب " + (m.name || "المادة") + " قريبًا — لسه مش مرفوع على الموقع.";
     bkLoad(null);
   }
 }
 function setStab(st, keepFilters){
   if (st === "story" && !hasStory()) st = "train";
+  if (st === "stories" && !hasStoryBookTab()) st = "book";
   stab = st;
+  if (st === "stories") setBkKind("stories");
+  else if (st === "book") setBkKind("book");
   const hdr0 = document.querySelector("header");
   if (hdr0) hdr0.classList.remove("hdr-hide");
   hdrLast = 0;
@@ -654,7 +678,7 @@ function setStab(st, keepFilters){
   if (st === "train") tab = 0;
   else if (st === "exams") tab = 1;
   renderSubjectTabs();
-  const isBook = st === "book";
+  const isBook = (st === "book" || st === "stories");
   const isStory = st === "story";
   document.getElementById("bookview").hidden = !isBook;
   const sv = document.getElementById("storyview");
@@ -970,7 +994,7 @@ async function bkLoad(url, page){
     BK.doc = doc; BK.total = doc.numPages;
     document.getElementById("bk-total").textContent = "/ " + BK.total;
     await loadPageMap();
-    await loadCancelled();
+    if (bkKind === "book") await loadCancelled();
     if (seq !== bkSeq) return;
     await bkBuild();
     if (seq !== bkSeq) return;
@@ -1008,7 +1032,7 @@ function bkRelayoutSoon(){
   if (bkRelayTimer) return;
   bkRelayTimer = setTimeout(() => {
     bkRelayTimer = null;
-    if (stab !== "book" || !BK.doc) return;
+    if (!inBook() || !BK.doc) return;
     const wrap = document.getElementById("bk-scroll");
     if (!wrap) return;
     const before = wrap.clientHeight;
@@ -1152,9 +1176,9 @@ function bkTrack(){
 let bkTickTimer = null;
 function bkStartTick(){
   if (bkTickTimer) return;
-  bkTickTimer = setInterval(() => { if (stab === "book" && BK.doc) bkTrack(); }, 500);
+  bkTickTimer = setInterval(() => { if (inBook() && BK.doc) bkTrack(); }, 500);
 }
-window.addEventListener("scroll", () => { if (stab === "book") bkTrack(); }, {capture: true, passive: true});
+window.addEventListener("scroll", () => { if (inBook()) bkTrack(); }, {capture: true, passive: true});
 function bkZoom(d){
   BK.zoom = Math.max(1, Math.min(3, BK.zoom + d));
   const keep = BK.current;
@@ -1482,7 +1506,7 @@ async function loadCancelled(){
   return CANCELLED;
 }
 function cancelledFor(p){
-  if (subject !== "anat") return null;
+  if (subject !== "anat" || bkKind !== "book") return null;
   const rs = CANCELLED || [];
   for (let i = 0; i < rs.length; i++){
     if (p >= rs[i].from && p <= rs[i].to) return rs[i];
