@@ -1431,7 +1431,7 @@ let CANCELLED = null;
 async function loadCancelled(){
   if (CANCELLED) return CANCELLED;
   try{
-    const r = await fetch("/data/cancelled.json", {cache: "no-cache"});
+    const r = await fetch("/data/cancelled-anat.json", {cache: "no-cache"});
     const j = await r.json();
     CANCELLED = Array.isArray(j) ? j : [];
   }catch(e){ CANCELLED = []; }
