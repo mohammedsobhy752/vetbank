@@ -1403,41 +1403,18 @@ function showSelPop(raw, rect){
     ar.textContent = t || "مش لاقي ترجمة";
   });
 }
-function bkWordAt(x, y){
-  let node = null, off = 0;
-  try{
-    if (document.caretRangeFromPoint){
-      const r = document.caretRangeFromPoint(x, y);
-      if (r){ node = r.startContainer; off = r.startOffset; }
-    } else if (document.caretPositionFromPoint){
-      const p = document.caretPositionFromPoint(x, y);
-      if (p){ node = p.offsetNode; off = p.offset; }
-    }
-  }catch(e){ return null; }
-  if (!node || node.nodeType !== 3) return null;
-  const txt = node.nodeValue || "";
-  const isW = c => /[A-Za-z'-]/.test(c);
-  let s = Math.max(0, Math.min(off, txt.length));
-  let a = s, b = s;
-  while (a > 0 && isW(txt.charAt(a - 1))) a--;
-  while (b < txt.length && isW(txt.charAt(b))) b++;
-  if (a === b && a > 0){ b = a; a = a - 1; while (a > 0 && isW(txt.charAt(a - 1))) a--; }
-  const word = txt.slice(a, b);
-  if (!word || !/[A-Za-z]{2}/.test(word)) return null;
-  const rng = document.createRange();
-  try{ rng.setStart(node, a); rng.setEnd(node, b); }catch(e){ return null; }
-  const rect = rng.getBoundingClientRect();
-  if (!rect || (!rect.width && !rect.height)) return null;
-  return {word: word, rect: rect};
-}
-document.addEventListener("click", e => {
+document.addEventListener("selectionchange", () => {
   const tl = document.getElementById("bk-pages");
-  if (!tl) return;
-  const sp = e.target && e.target.closest ? e.target.closest("#bk-pages .bktl span") : null;
-  if (!sp){ if (tl.contains(e.target)) hideSelPop(); return; }
-  const hit = bkWordAt(e.clientX, e.clientY);
-  if (!hit){ hideSelPop(); return; }
-  showSelPop(hit.word, hit.rect);
+  const sel = window.getSelection();
+  if (!tl || !sel || !sel.rangeCount || sel.isCollapsed){ hideSelPop(); return; }
+  const node = sel.anchorNode;
+  if (!node || !tl.contains(node)){ hideSelPop(); return; }
+  const txt = String(sel).trim();
+  if (!txt){ hideSelPop(); return; }
+  let r;
+  try{ r = sel.getRangeAt(0).getBoundingClientRect(); }catch(e){ hideSelPop(); return; }
+  if (!r || (!r.width && !r.height)){ hideSelPop(); return; }
+  showSelPop(txt, r);
 });
 document.addEventListener("click", e => {
   const p = document.getElementById("selpop");
