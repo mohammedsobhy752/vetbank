@@ -1377,12 +1377,16 @@ function showSelPop(raw, rect){
   const ar = document.getElementById("sp-ar");
   ar.hidden = false; ar.textContent = "… جاري الترجمة";
   pop.hidden = false;
-  const w = pop.offsetWidth || 200, h = pop.offsetHeight || 80;
-  let left = Math.min(window.innerWidth - w - 8, Math.max(8, rect.left + rect.width / 2 - w / 2));
-  let top = rect.top - h - 14;
-  if (top < 8) top = Math.min(window.innerHeight - h - 8, rect.bottom + 14);
-  pop.style.left = Math.round(left) + "px";
-  pop.style.top = Math.round(top) + "px";
+  if (window.matchMedia("(max-width: 640px)").matches){
+    pop.style.left = ""; pop.style.top = "";
+  } else {
+    const w = pop.offsetWidth || 200, h = pop.offsetHeight || 80;
+    let left = Math.min(window.innerWidth - w - 8, Math.max(8, rect.left + rect.width / 2 - w / 2));
+    let top = rect.top - h - 14;
+    if (top < 8) top = Math.min(window.innerHeight - h - 8, rect.bottom + 14);
+    pop.style.left = Math.round(left) + "px";
+    pop.style.top = Math.round(top) + "px";
+  }
   translateSelection(full).then(t => {
     if (SELP.key !== full) return;
     ar.textContent = t || "مش لاقي ترجمة";
@@ -1413,7 +1417,9 @@ document.getElementById("sp-say").addEventListener("click", e => {
   e.preventDefault(); e.stopPropagation();
   if (SELP.txt) speakEn(SELP.txt);
 });
-document.getElementById("bk-scroll").addEventListener("scroll", hideSelPop, {passive: true});
+const spClose = document.getElementById("sp-close");
+if (spClose) spClose.addEventListener("click", e => { e.preventDefault(); e.stopPropagation(); hideSelPop(); });
+document.getElementById("bk-scroll").addEventListener("scroll", () => { if (!window.matchMedia("(max-width: 640px)").matches) hideSelPop(); }, {passive: true});
 if ("speechSynthesis" in window) setTimeout(() => { try{ speechSynthesis.getVoices(); }catch(e){} }, 800);
 
 document.getElementById("bk-close").addEventListener("click", () => setStab("train"));

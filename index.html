@@ -344,6 +344,18 @@
     #selpop .spsay{font-size:14px; padding:8px 14px; border-radius:10px}
     #selpop .spar{font-size:15.5px; line-height:1.75; max-height:190px}
   }
+  #selpop .sptop{display:flex; align-items:flex-start; gap:8px}
+  #selpop .sptop .spword{flex:1 1 auto; min-width:0}
+  #selpop .spx{flex:0 0 auto; background:transparent; border:0; color:var(--mut); font:inherit; font-size:15px;
+    line-height:1; padding:2px 4px; cursor:pointer}
+  #selpop .spx:hover{color:var(--txt)}
+  @media (max-width:640px){
+    #selpop{left:0 !important; right:0 !important; top:auto !important; bottom:0 !important;
+      max-width:none; width:auto; border-radius:16px 16px 0 0; border-left:0; border-right:0; border-bottom:0;
+      padding:12px 14px calc(14px + env(safe-area-inset-bottom)); box-shadow:0 -12px 30px rgba(0,0,0,.6); z-index:96}
+    #selpop .spword{max-height:none}
+    #selpop .spar{max-height:34vh}
+  }
   #selpop .spword{font-size:13px; font-weight:700; color:var(--txt); margin-bottom:7px; direction:ltr;
     text-align:left; max-height:74px; overflow:auto; line-height:1.5}
   #selpop .spar{max-height:150px; overflow:auto; line-height:1.6}
@@ -737,7 +749,10 @@
   <button id="aud-x" type="button" aria-label="قفل المشغل">✕</button>
 </div>
 <div id="selpop" hidden>
-  <div class="spword" id="sp-word"></div>
+  <div class="sptop">
+    <div class="spword" id="sp-word"></div>
+    <button class="spx" id="sp-close" type="button" aria-label="قفل">✕</button>
+  </div>
   <button class="spsay" id="sp-say" type="button">🔊 انطقها</button>
   <div class="spar" id="sp-ar" hidden></div>
 </div>
