@@ -497,8 +497,8 @@ let stab = "train";
 function hasStory(){ return subject === "anat"; }
 const BOOKS = { anat: "anatomy-book.pdf", hist: "histology-book.pdf" };
 const BOOK_DL = { anat: 1, hist: 1 };
-const STORY_BOOKS = { hist: null };
-const STORY_DL = { hist: 0 };
+const STORY_BOOKS = { hist: "histology-stories.pdf" };
+const STORY_DL = { hist: 1 };
 const BKPOS = { book: 1, stories: 1 };
 let bkKind = "book";
 function hasStoryBookTab(){ return Object.prototype.hasOwnProperty.call(STORY_BOOKS, subject); }
