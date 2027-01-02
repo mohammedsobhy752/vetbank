@@ -329,8 +329,10 @@
   .bkpage .bk-flag{position:absolute; top:0; left:0; right:0; z-index:3; background:rgba(122,42,42,.94);
     color:#ffe9e9; font-size:12.5px; font-weight:800; text-align:center; padding:4px 0; letter-spacing:1px}
   #bk-page.cancelled{background:#3a1f1f; border-color:#8a4a4a; color:#ffb3b3; font-weight:800}
-  .bktl{position:absolute; inset:0; overflow:hidden; line-height:1; text-align:initial; opacity:1}
-  .bktl span{color:transparent; position:absolute; white-space:pre; cursor:text;
+  .bktl{position:absolute; inset:0; overflow:hidden; line-height:1; text-align:initial; opacity:1;
+    -webkit-user-select:none; user-select:none; -webkit-touch-callout:none}
+  .bktl span{color:transparent; position:absolute; white-space:pre; cursor:pointer;
+    -webkit-user-select:none; user-select:none; -webkit-touch-callout:none;
     transform-origin:0% 0%; display:inline-block; width:auto; max-width:none; margin:0; padding:0 4px 0 0;
     line-height:1; letter-spacing:0; border:0; background:none}
   .bktl span::selection{background:rgba(217,178,90,.45); color:transparent}
