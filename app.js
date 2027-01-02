@@ -1377,8 +1377,19 @@ function showSelPop(raw, rect){
   const ar = document.getElementById("sp-ar");
   ar.hidden = false; ar.textContent = "… جاري الترجمة";
   pop.hidden = false;
-  if (window.matchMedia("(max-width: 640px)").matches){
+  const isSheet = window.matchMedia("(max-width: 640px)").matches;
+  if (isSheet){
     pop.style.left = ""; pop.style.top = "";
+    const vv = window.visualViewport;
+    const lift = vv ? Math.max(0, Math.round(window.innerHeight - vv.height - vv.offsetTop)) : 0;
+    pop.style.bottom = lift + "px";
+    requestAnimationFrame(() => {
+      const pr = pop.getBoundingClientRect();
+      const sc = document.getElementById("bk-scroll");
+      if (sc && rect.bottom > pr.top - 10){
+        sc.scrollTop += Math.ceil(rect.bottom - (pr.top - 10) + 6);
+      }
+    });
   } else {
     const w = pop.offsetWidth || 200, h = pop.offsetHeight || 80;
     let left = Math.min(window.innerWidth - w - 8, Math.max(8, rect.left + rect.width / 2 - w / 2));
